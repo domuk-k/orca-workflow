@@ -9,6 +9,7 @@
       "!plugin/dist/**",
       "!dist/**",
       "!.audit/**",
+      "!notes/**",
       "!.odw/**",
       "!plugin/vendor/**"
     ]
