@@ -8,7 +8,6 @@
     "build": "bun scripts/build.ts",
     "check": "bun check --no-script && biome check . && bun scripts/check-doc-links.ts",
     "verify": "bun run build && bun run check && bun run test",
-    "prepare": "git config core.hooksPath .githooks || true",
     "test": "bun test tests/runtime tests/html tests/workflow",
     "release": "bun scripts/release.ts"
   },

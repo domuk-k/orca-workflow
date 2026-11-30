@@ -13,7 +13,7 @@ Read this to build, install, and check a change to this repository. The [README]
 
 The type check is `bun check --no-script`, not `bunx tsc`.
 
-`bun install` sets git's hook path to `.githooks`, so `bun run check` runs on each commit. The hook checks the working tree, not the staged content. If another process is editing files at the same time, the hook can fail because of that process.
+`git config core.hooksPath .githooks` makes `bun run check` run before each commit. Nothing sets this for you. The hook checks the working tree, not the staged content. If another process is editing files at the same time, the hook can fail because of that process.
 
 The tests need no environment variables and no setup. They use a fake `orca` and call no model.
 
