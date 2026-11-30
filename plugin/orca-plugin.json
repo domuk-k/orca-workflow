@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Run your workspace's workflows and follow their runs. The trusted worker runs with your OS user permissions.",
   "license": "MIT",
+  "repository": "https://github.com/domuk-k/orca-workflow",
   "engines": {
     "orca": ">=1.4.247"
   },

@@ -32,6 +32,8 @@ export function release(input: { out: string; tag: boolean }) {
   mkdirSync(out, { recursive: true });
   cpSync("plugin/orca-plugin.json", join(out, "orca-plugin.json"));
   cpSync("plugin/dist", join(out, "dist"), { recursive: true });
+  // The release commit is a copy of the software on its own, so the license goes with it.
+  cpSync("LICENSE", join(out, "LICENSE"));
   const { files, bytes } = verifyPluginPackage(out);
   const { version } = z
     .object({ version: z.string().regex(/^\d+\.\d+\.\d+$/) })

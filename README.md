@@ -25,7 +25,13 @@ orca plugin install <path to this checkout>/plugin
 
 Orca asks you to approve the plugin's permissions: a trusted worker, `workspace:read`, and `storage:own`. [Developing](docs/DEVELOPING.md) explains the approval step.
 
-To install from Git, someone must first publish a release commit and tag. [Releasing the plugin](docs/RELEASE.md) gives the steps.
+To install a released version from Git:
+
+```sh
+orca plugin install domuk-k/orca-workflow
+```
+
+A release is a commit of its own that holds the built files, so this needs no Bun and no build. [Releasing the plugin](docs/RELEASE.md) explains how releases are made.
 
 ## Write a first workflow
 

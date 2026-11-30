@@ -25,7 +25,13 @@ orca plugin install <이 checkout의 경로>/plugin
 
 Orca가 플러그인의 권한 승인을 묻는다. 권한은 trusted worker, `workspace:read`, `storage:own`이다. 승인 단계는 [Developing](docs/DEVELOPING.md)에 있다.
 
-Git에서 설치하려면 누군가 먼저 릴리스 커밋과 태그를 올려야 한다. 순서는 [Releasing the plugin](docs/RELEASE.md)에 있다.
+릴리스된 버전을 Git에서 설치하려면 이렇게 한다.
+
+```sh
+orca plugin install domuk-k/orca-workflow
+```
+
+릴리스는 빌드된 파일을 담은 별도의 커밋이라, 이 방법에는 Bun도 빌드도 필요 없다. 릴리스를 내는 방법은 [Releasing the plugin](docs/RELEASE.md)에 있다.
 
 ## 첫 워크플로 쓰기
 
