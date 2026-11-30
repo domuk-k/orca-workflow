@@ -1,0 +1,36 @@
+{
+  "registry": "shadcn base-nova",
+  "license": "MIT",
+  "checkedAt": "2026-11-18",
+  "files": [
+    {
+      "registryUrl": "https://ui.shadcn.com/r/styles/base-nova/button.json",
+      "jsonSha256": "9ba7e870178813f0552b818a913a2792fb500c779e36395740b4973e3025d427",
+      "sourceSha256": "313353436d0fcc8e44ab470adb614b9fd013d28626f624328ea0d66d41a6c81b",
+      "checkedAt": "2026-11-18",
+      "snapshot": "registry/registry-button.json",
+      "adaptedPath": "button.tsx",
+      "adaptedSha256": "e4b98ce94b77a589e68ae7bfe6a21144bb5bad5518c525d28800aa9899e54944",
+      "changes": [
+        "Orca rounded-md scale, wrapping labels and reduced-motion colors-only transitions.",
+        "Orca accent hover/current surfaces and border hairlines.",
+        "Removed press translation and persistent invalid rings.",
+        "Logical text-start alignment and native text selection retained."
+      ]
+    },
+    {
+      "registryUrl": "https://ui.shadcn.com/r/styles/base-nova/textarea.json",
+      "jsonSha256": "8f01f6bc4ee556263bae7644e8b527022fa77ff203f33a258bb47142ef7d9c81",
+      "sourceSha256": "82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f",
+      "checkedAt": "2026-11-18",
+      "snapshot": "registry/registry-textarea.json",
+      "adaptedPath": "textarea.tsx",
+      "adaptedSha256": "6cfa41bba34979f9dede8bb3cc9498e94b6b1359ce883ecd35eb1329e137e812",
+      "changes": [
+        "Orca rounded-md scale, input background, border hairline and responsive text-base/sm:text-sm typography.",
+        "Removed preset dark tints and persistent invalid rings; aria-invalid border retained.",
+        "Reduced-motion transition override."
+      ]
+    }
+  ]
+}
