@@ -2,11 +2,13 @@ import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { verifyPluginPackage } from "./verify-package";
@@ -120,6 +122,18 @@ for (const config of [
 }
 // `.mjs`, so Node runs it as a module wherever the plugin is installed.
 renameSync("plugin/dist/main.js", "plugin/dist/cli.mjs");
+// The bundler writes a CommonJS dependency's `__dirname` in as the builder's absolute path. The
+// bundle never reads files beside those modules, so the path only tells where it was built: it is
+// replaced, and a build that still names the builder's home folder fails.
+for (const name of readdirSync("plugin/dist")) {
+  if (!/\.m?js$/.test(name)) continue;
+  const file = `plugin/dist/${name}`;
+  const text = readFileSync(file, "utf8");
+  const scrubbed = text.replaceAll(resolve("."), "/orca-workflow");
+  if (scrubbed.includes(homedir()))
+    throw new Error(`${file} names the builder's home folder.`);
+  if (scrubbed !== text) writeFileSync(file, scrubbed);
+}
 mkdirSync("plugin/dist/fonts", { recursive: true });
 for (const file of [
   "Geist-Variable.woff2",
