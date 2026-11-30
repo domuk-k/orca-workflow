@@ -87,7 +87,7 @@ test("the CLI lists and runs a workspace's workflows against the store it is giv
     await sleep(50);
   }
   expect(state).toBe("passed");
-  const bad = cli(["research-gateway"]);
+  const bad = cli(["no-such-command"]);
   expect(bad.status).toBe(1);
   expect(bad.json().ok).toBe(false);
 }, 30_000);
