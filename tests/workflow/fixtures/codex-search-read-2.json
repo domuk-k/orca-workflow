@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "result": {
+    "provider": "codex",
+    "projection": {
+      "provider": {
+        "id": "codex",
+        "model": "gpt-6.2-astra"
+      }
+    },
+    "transcript": {
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzJmMTkwOTZkZGJmYiIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IkFNLWRFWWk1bkpCM2FSMkpwRmJCajJqX1pSZVQ0VTFGIiwicCI6N30",
+      "limited": false,
+      "returnedMessageCount": 0,
+      "messages": []
+    }
+  }
+}

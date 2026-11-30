@@ -1,0 +1,126 @@
+/* Generated from src/affika-tokens.css. Run bun run build:distribution. */
+/**
+ * plain-agent-ui 디자인 토큰
+ *
+ * affectui-reference/css/tokens.css(공개 디자인 시스템 측정값)를 우리 방향으로
+ * 재구성했다. 이름은 paui- 접두사, 다크가 기본.
+ * 테마 바꾸기: <html data-theme="light">를 붙이면 밝은 테마가 된다.
+ */
+:root,
+:host,
+.dark,
+[data-theme="dark"] {
+	color-scheme: dark;
+	/* 글자 */
+	--paui-ink: rgba(255, 255, 255, 0.9);
+	--paui-muted: #a7acb9;
+	--paui-faint: #858b98;
+
+	/* 배경과 선 */
+	--paui-canvas: #101012;
+	--paui-surface: #1c1c1e;
+	--paui-surface-raised: #1f1f22;
+	--paui-subtle: rgba(255, 255, 255, 0.04);
+	--paui-border: rgba(255, 255, 255, 0.14);
+	--paui-border-strong: rgba(255, 255, 255, 0.2);
+
+	/* 뜻을 나타내는 색 */
+	--paui-accent: #4d8dff;
+	--paui-focus: rgba(77, 141, 255, 0.8);
+	--paui-primary: rgba(255, 255, 255, 0.9);
+	--paui-on-primary: #161618;
+	--paui-success: #7dcf9f;
+	--paui-success-soft: rgba(125, 207, 159, 0.14);
+	--paui-warn: #ffb35c;
+	--paui-warn-soft: rgba(242, 161, 92, 0.14);
+	--paui-danger: #ff8a7a;
+	--paui-danger-soft: rgba(255, 107, 95, 0.14);
+	--paui-info: #4fb0fe;
+	--paui-info-soft: rgba(79, 176, 254, 0.14);
+	--paui-red: #ff6b5f;
+
+	/* 모양 */
+	--paui-radius-sm: 5px;
+	--paui-radius: 7px;
+	--paui-radius-lg: 10px;
+	--paui-shadow-card:
+		0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+	--paui-shadow-popover:
+		0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+
+	/* 간격 */
+	--paui-space-2: 2px;
+	--paui-space-4: 4px;
+	--paui-space-6: 6px;
+	--paui-space-8: 8px;
+	--paui-space-12: 12px;
+	--paui-space-16: 16px;
+	--paui-space-24: 24px;
+
+	/* 컨트롤 높이와 글자 */
+	--paui-control-sm: 24px;
+	--paui-control-md: 28px;
+	--paui-control-lg: 32px;
+
+	/* 움직임 */
+	--paui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+	--paui-duration-press: 120ms;
+	--paui-duration-quick: 160ms;
+	--paui-duration-standard: 220ms;
+	--paui-duration-calm: 320ms;
+	--paui-duration-slow: 420ms;
+
+	--paui-font:
+		"Inter", InterVariable, ui-sans-serif, system-ui, -apple-system,
+		"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+	--paui-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+[data-theme="light"] {
+	color-scheme: light;
+	--paui-ink: rgba(0, 0, 0, 0.88);
+	--paui-muted: #515969;
+	--paui-faint: #626b7b;
+	--paui-canvas: #f7f7f8;
+	--paui-surface: #ffffff;
+	--paui-surface-raised: #f2f2f4;
+	--paui-subtle: rgba(0, 0, 0, 0.03);
+	--paui-border: rgba(0, 0, 0, 0.08);
+	--paui-border-strong: rgba(0, 0, 0, 0.13);
+	--paui-accent: #0060e2;
+	--paui-focus: rgba(0, 96, 226, 0.7);
+	--paui-primary: rgba(0, 0, 0, 0.88);
+	--paui-on-primary: #ffffff;
+	--paui-success: #1e8a4f;
+	--paui-success-soft: rgba(95, 200, 138, 0.14);
+	--paui-warn: #b25e00;
+	--paui-warn-soft: rgba(242, 138, 46, 0.12);
+	--paui-danger: #c4320a;
+	--paui-danger-soft: rgba(240, 68, 56, 0.1);
+	--paui-info: #0070d6;
+	--paui-info-soft: rgba(1, 144, 254, 0.1);
+	--paui-red: #f04438;
+	--paui-shadow-card:
+		0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px -1px rgba(0, 0, 0, 0.1),
+		0 1px 2px 0 rgba(0, 0, 0, 0.05);
+	--paui-shadow-popover:
+		0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 24px -6px rgba(0, 0, 0, 0.14),
+		0 2px 6px -2px rgba(0, 0, 0, 0.06);
+}
+
+/* 컨트롤 3단계. data-paui-size로 고른다. */
+[data-paui-size="sm"] {
+	--paui-h: var(--paui-control-sm, 24px);
+	--paui-px: 8px;
+	--paui-fs: 12px;
+}
+[data-paui-size="md"] {
+	--paui-h: var(--paui-control-md, 28px);
+	--paui-px: 10px;
+	--paui-fs: 12.5px;
+}
+[data-paui-size="lg"] {
+	--paui-h: var(--paui-control-lg, 32px);
+	--paui-px: 14px;
+	--paui-fs: 13.5px;
+}

@@ -1,0 +1,112 @@
+{
+  "source": "Affika UI, read from its maintainer's checkout (the library's repository is not public)",
+  "version": "0.1.0",
+  "license": "MIT",
+  "taken": "2026-11-26",
+  "upstreamMain": "bcc55e2771cae77ed0e7aaaac23d66b7cd6e12cd",
+  "githubMain": "a089fcc814c44792444c820a4fa8d93f559d25d5",
+  "note": "Every file is the upstream file at `upstreamMain`, byte for byte; none is adapted. The paui-* files and tokens.css are generated upstream from the affika-* sources (`bun run build:distribution`) and keep the paui-* element, event and --paui-* token names this panel uses. `commit` is the last upstream commit that changed the file. 4e89803 and bcc55e2 are on the maintainer's local main, two commits ahead of GitHub main (`githubMain`).",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "4649f3552fe28ead27f818b8ebc4c225296178082a2562f060ccabf9fc56a69d",
+      "upstreamPath": "LICENSE",
+      "commit": "094dc3b36f54a69869dadbdbf9eba46e86f0446f"
+    },
+    {
+      "path": "tokens.css",
+      "sha256": "e910b0da517326939d368be26a1ac769223aceaea1c738c7d431c2d05adec99b",
+      "upstreamPath": "src/tokens.css",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-approval-card.js",
+      "sha256": "327b6b5ce622387a0230b1f7b7c900f7c7a888aad4d97d3e312c8daea2ba4fd8",
+      "upstreamPath": "src/paui-approval-card.js",
+      "commit": "bcc55e2771cae77ed0e7aaaac23d66b7cd6e12cd",
+      "note": "This commit is on the maintainer's local main only, not on GitHub yet."
+    },
+    {
+      "path": "paui-code-block.js",
+      "sha256": "4b263aa6c17a63d974b564cc05fdc71a0d9d5626658ea6c89544b9d9cb4d1945",
+      "upstreamPath": "src/paui-code-block.js",
+      "commit": "4e89803cf80a6df1b73300c87ed13d58a9e3d27e",
+      "note": "This commit is on the maintainer's local main only, not on GitHub yet."
+    },
+    {
+      "path": "paui-compact-tabs.js",
+      "sha256": "d2fc35e0bc655607636260cc652c42342f54bdc2b62fa2fe8b059fdefd0711cc",
+      "upstreamPath": "src/paui-compact-tabs.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-disclosure.js",
+      "sha256": "ad8416ffe110e95756dc2f3cf3d87f120758c90ff54d78b639f20e00d2493888",
+      "upstreamPath": "src/paui-disclosure.js",
+      "commit": "0dadbcb9969d55e9f5b9254927670d4539b002d5"
+    },
+    {
+      "path": "paui-empty-state.js",
+      "sha256": "4945d5a46e6483597e4827ffb16185a1550eb9c16ce5561554ac0e6f218e7041",
+      "upstreamPath": "src/paui-empty-state.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-row.js",
+      "sha256": "60bb66ff613418760c407b06235e347e4969703ed124ba644dc797dfae72e2fb",
+      "upstreamPath": "src/paui-row.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-skeleton.js",
+      "sha256": "6e6dec49f91e460cce0f4521088b4d8128c8db71450064015665f0ec1df7ebfa",
+      "upstreamPath": "src/paui-skeleton.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-status-badge.js",
+      "sha256": "d21a272e8efb2b2ced3a491038257a9b05ddf55f2f39e0908a4bce5cdcaa23f6",
+      "upstreamPath": "src/paui-status-badge.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-step-list.js",
+      "sha256": "cdceb2ed2b1fe6cb01a2c95009775fc68e9010b2ff627eb8a88c28298983b92c",
+      "upstreamPath": "src/paui-step-list.js",
+      "commit": "4e89803cf80a6df1b73300c87ed13d58a9e3d27e",
+      "note": "This commit is on the maintainer's local main only, not on GitHub yet."
+    },
+    {
+      "path": "paui-tool-call-card.js",
+      "sha256": "36acbc560e6cdb11c3a01176397bae6f5011fd5dbd5076585d3070866891ee13",
+      "upstreamPath": "src/paui-tool-call-card.js",
+      "commit": "4e89803cf80a6df1b73300c87ed13d58a9e3d27e",
+      "note": "This commit is on the maintainer's local main only, not on GitHub yet."
+    },
+    {
+      "path": "paui-tool-call-group.js",
+      "sha256": "6dc7c078b765287b2095b7f98c989f9ba0ec8839550e9e8a39ea08dfcbfe5c74",
+      "upstreamPath": "src/paui-tool-call-group.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-tooltip.js",
+      "sha256": "7e6b98fe1c63c8762697eb852dd057d58f8b51ac02d70e5eee70c6429cc11bc0",
+      "upstreamPath": "src/paui-tooltip.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    },
+    {
+      "path": "paui-trace-waterfall.js",
+      "sha256": "47aeaad037373e3ba16f8a2ddead64a67f76cf137de8f13b3d3799ebae1d5e83",
+      "upstreamPath": "src/paui-trace-waterfall.js",
+      "commit": "bcc55e2771cae77ed0e7aaaac23d66b7cd6e12cd",
+      "note": "This commit is on the maintainer's local main only, not on GitHub yet."
+    },
+    {
+      "path": "paui-workflow-primitives.js",
+      "sha256": "14a9f00a9b24277c711255656e46929b9177be3e5f12e16f1717adb095c08599",
+      "upstreamPath": "src/paui-workflow-primitives.js",
+      "commit": "ccfa3ba1bfa564480c0a665ccb3c55f68b2f2116"
+    }
+  ]
+}

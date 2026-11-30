@@ -1,0 +1,14 @@
+{"v":2,"at":1796001829258,"type":"run.accepted","runId":"0b9f4c1e-2a3d-4e5f-8a6b-7c8d9e0f1a2c","workflow":{"name":"journal-v2","digest":"5c79f28ae8bc6a83a308b8b179b09b9fb9158edaf5b1acd60c3edb18eaf6c98d"},"script":"workflow.js","inputs":null,"workspace":"/workspace","limits":{"agentCalls":30,"concurrentAgents":8}}
+{"v":2,"at":1796001829259,"type":"engine.started","pid":4242}
+{"v":2,"at":1796001829273,"type":"workspace.status","when":"before","status":{"lines":[" M kept.md","?? notes/old.md"]}}
+{"v":2,"at":1796001829273,"type":"phase.opened","title":"Ask"}
+{"v":2,"at":1796001829274,"type":"step.started","id":"1","kind":"agent","title":"scout","phase":"Ask","request":"8c29b2cfdc056039157c4e1f460272645758db2810114b3ce0dea98e5150f98b"}
+{"v":2,"at":1796001829274,"type":"runner.note","note":{"requestId":"fea60442-c54f-893f-b2ac-6bf15004a2aa","result":{"outcome":"succeeded","body":"ok"}}}
+{"v":2,"at":1796001829274,"type":"step.attached","id":"1","handle":{"requestId":"fea60442-c54f-893f-b2ac-6bf15004a2aa"},"launched":{"agent":"replay"}}
+{"v":2,"at":1796001829275,"type":"step.ended","id":"1","state":"done","body":"ok"}
+{"v":2,"at":1796001829275,"type":"external.used","call":"exec"}
+{"v":2,"at":1796001829275,"type":"step.started","id":"2","kind":"command","title":"change","phase":"Ask"}
+{"v":2,"at":1796001829297,"type":"step.ended","id":"2","state":"done"}
+{"v":2,"at":1796001829298,"type":"result.declared","files":[{"filename":"a.md","sha256":"2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"}]}
+{"v":2,"at":1796001829310,"type":"workspace.status","when":"after","status":{"lines":["MM kept.md","?? made.md"]}}
+{"v":2,"at":1796001829310,"type":"run.ended","state":"passed","files":["a.md"]}

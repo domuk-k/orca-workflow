@@ -1,0 +1,212 @@
+{
+  "workflow": "reference-survey",
+  "cases": [
+    {
+      "name": "기록된 응답",
+      "args": {
+        "product": "검증용 제품 설명",
+        "perspectives": [
+          "문제와 대상 고객",
+          "업무를 워크플로로 옮기는 방식",
+          "검증·승인·거버넌스",
+          "가격·패키징",
+          "우리 제품에 주는 시사점"
+        ]
+      },
+      "replies": [
+        {
+          "label": "스카우트 · 후보 5개",
+          "reply": {
+            "candidates": [
+              {
+                "name": "Alpha Flow",
+                "url": "https://example.com/1",
+                "kind": "service",
+                "oneLine": "Alpha Flow 한 줄 설명",
+                "whyRelevant": "Alpha Flow 참고 이유"
+              },
+              {
+                "name": "Beta Desk",
+                "url": "https://example.com/2",
+                "kind": "case",
+                "oneLine": "Beta Desk 한 줄 설명",
+                "whyRelevant": "Beta Desk 참고 이유"
+              },
+              {
+                "name": "Gamma Ops",
+                "url": "https://example.com/3",
+                "kind": "service",
+                "oneLine": "Gamma Ops 한 줄 설명",
+                "whyRelevant": "Gamma Ops 참고 이유"
+              },
+              {
+                "name": "Delta Run",
+                "url": "https://example.com/4",
+                "kind": "case",
+                "oneLine": "Delta Run 한 줄 설명",
+                "whyRelevant": "Delta Run 참고 이유"
+              },
+              {
+                "name": "Epsilon Hub",
+                "url": "https://example.com/5",
+                "kind": "service",
+                "oneLine": "Epsilon Hub 한 줄 설명",
+                "whyRelevant": "Epsilon Hub 참고 이유"
+              }
+            ]
+          }
+        },
+        {
+          "label": "분석가 · Alpha Flow",
+          "reply": {
+            "summary": "Alpha Flow 요약 두 문장.",
+            "sections": [
+              {
+                "body": "Alpha Flow · 문제와 대상 고객 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Alpha Flow · 업무를 워크플로로 옮기는 방식 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Alpha Flow · 검증·승인·거버넌스 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Alpha Flow · 가격·패키징 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Alpha Flow · 우리 제품에 주는 시사점 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              }
+            ],
+            "takeaways": ["가져올 것 1", "가져올 것 2", "피할 것 1"],
+            "unverified": []
+          }
+        },
+        {
+          "label": "분석가 · Beta Desk",
+          "reply": {
+            "summary": "Beta Desk 요약 두 문장.",
+            "sections": [
+              {
+                "body": "Beta Desk · 문제와 대상 고객 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Beta Desk · 업무를 워크플로로 옮기는 방식 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Beta Desk · 검증·승인·거버넌스 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Beta Desk · 가격·패키징 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Beta Desk · 우리 제품에 주는 시사점 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              }
+            ],
+            "takeaways": ["가져올 것 1", "가져올 것 2", "피할 것 1"],
+            "unverified": []
+          }
+        },
+        {
+          "label": "분석가 · Gamma Ops",
+          "reply": {
+            "summary": "Gamma Ops 요약 두 문장.",
+            "sections": [
+              {
+                "body": "Gamma Ops · 문제와 대상 고객 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Gamma Ops · 업무를 워크플로로 옮기는 방식 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Gamma Ops · 검증·승인·거버넌스 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Gamma Ops · 가격·패키징 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Gamma Ops · 우리 제품에 주는 시사점 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              }
+            ],
+            "takeaways": ["가져올 것 1", "가져올 것 2", "피할 것 1"],
+            "unverified": []
+          }
+        },
+        {
+          "label": "분석가 · Delta Run",
+          "reply": {
+            "summary": "Delta Run 요약 두 문장.",
+            "sections": [
+              {
+                "body": "Delta Run · 문제와 대상 고객 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Delta Run · 업무를 워크플로로 옮기는 방식 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Delta Run · 검증·승인·거버넌스 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Delta Run · 가격·패키징 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Delta Run · 우리 제품에 주는 시사점 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              }
+            ],
+            "takeaways": ["가져올 것 1", "가져올 것 2", "피할 것 1"],
+            "unverified": []
+          }
+        },
+        {
+          "label": "분석가 · Epsilon Hub",
+          "reply": {
+            "summary": "Epsilon Hub 요약 두 문장.",
+            "sections": [
+              {
+                "body": "Epsilon Hub · 문제와 대상 고객 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Epsilon Hub · 업무를 워크플로로 옮기는 방식 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Epsilon Hub · 검증·승인·거버넌스 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Epsilon Hub · 가격·패키징 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              },
+              {
+                "body": "Epsilon Hub · 우리 제품에 주는 시사점 검증용 본문.",
+                "sources": ["https://example.com/source"]
+              }
+            ],
+            "takeaways": ["가져올 것 1", "가져올 것 2", "피할 것 1"],
+            "unverified": []
+          }
+        }
+      ]
+    }
+  ]
+}

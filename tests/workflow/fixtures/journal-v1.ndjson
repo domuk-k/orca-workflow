@@ -1,0 +1,18 @@
+{"v":1,"at":1795488767920,"type":"run.accepted","runId":"0b9f4c1e-2a3d-4e5f-8a6b-7c8d9e0f1a2b","workflow":{"name":"journal-v1","digest":"fc891c3fa722ccb88f0adaaf6d79ecedfcbf8580d328b9448bf562b566bfaceb"},"script":"workflow.js","inputs":{"topic":"tea"},"workspace":"/workspace","limits":{"agentCalls":30,"concurrentAgents":4}}
+{"v":1,"at":1795488767920,"type":"engine.started","pid":98843}
+{"v":1,"at":1795488767921,"type":"phase.opened","title":"Ask"}
+{"v":1,"at":1795488767921,"type":"step.started","id":"1","kind":"agent","title":"scout","phase":"Ask","request":"e87ead9d84855ac881738334e0b683adb777fcc2562f8b514ff9b73d6677ef0a"}
+{"v":1,"at":1795488767922,"type":"runner.note","note":{"requestId":"989c3523-e955-8ab5-8a02-f1986f33c219","result":{"outcome":"succeeded","body":"Tea is a leaf."}}}
+{"v":1,"at":1795488767922,"type":"step.attached","id":"1","handle":{"requestId":"989c3523-e955-8ab5-8a02-f1986f33c219"},"launched":{"agent":"replay"}}
+{"v":1,"at":1795488767922,"type":"step.ended","id":"1","state":"done","body":"Tea is a leaf."}
+{"v":1,"at":1795488767923,"type":"phase.opened","title":"Write"}
+{"v":1,"at":1795488767923,"type":"step.started","id":"2.1.1","kind":"agent","title":"writer a","phase":"Write","group":"2","request":"e3182655fb7987edb0d1971f70f3fc19441fc3bcfec6e32a604f1b50d6ced649"}
+{"v":1,"at":1795488767923,"type":"runner.note","note":{"requestId":"6f293b71-1ad8-8cc6-b8e3-842d6b64e14b","result":{"outcome":"succeeded","body":"Steep it."}}}
+{"v":1,"at":1795488767923,"type":"step.started","id":"2.2.1","kind":"agent","title":"writer b","phase":"Write","group":"2","request":"8913fc9b05b82c78fe9be987ee73e2f0705114dd24a8935a7db18439331d9472"}
+{"v":1,"at":1795488767923,"type":"runner.note","note":{"requestId":"45bad20d-8ba2-8bb0-a54d-7b5d77353155","result":{"outcome":"failed","reason":"recorded failure: no reply"}}}
+{"v":1,"at":1795488767923,"type":"step.attached","id":"2.1.1","handle":{"requestId":"6f293b71-1ad8-8cc6-b8e3-842d6b64e14b"},"launched":{"agent":"replay"}}
+{"v":1,"at":1795488767923,"type":"step.attached","id":"2.2.1","handle":{"requestId":"45bad20d-8ba2-8bb0-a54d-7b5d77353155"},"launched":{"agent":"replay"}}
+{"v":1,"at":1795488767923,"type":"step.ended","id":"2.1.1","state":"done","body":"Steep it."}
+{"v":1,"at":1795488767923,"type":"step.ended","id":"2.2.1","state":"failed","failure":"recorded failure: no reply"}
+{"v":1,"at":1795488767924,"type":"result.declared","files":[{"filename":"summary.md","sha256":"4f7bf26161ff9cd41ed666362d67c6060bf19779e28088bdee99d2efce4d785d"}]}
+{"v":1,"at":1795488767924,"type":"run.ended","state":"passed","files":["summary.md"]}

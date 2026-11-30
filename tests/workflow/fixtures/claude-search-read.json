@@ -1,0 +1,144 @@
+{
+  "ok": true,
+  "result": {
+    "provider": "claude",
+    "projection": {
+      "provider": {
+        "id": "claude",
+        "model": "claude-opus-5-5"
+      }
+    },
+    "transcript": {
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzE5NDUxZTE1ODc2NiIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IklMV3lacjF6Z3ZKTXdiZ3dYbnNzQi1iMkdNOHJ2SHh6IiwicCI6OX0",
+      "limited": true,
+      "returnedMessageCount": 9,
+      "messages": [
+        {
+          "id": "orca:1795480005535-10b72813c50858c368a5ba0d4cd547e6",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:claude-tool%3A16acdec1-db2b-4e54-b876-5c39cac777b6%3Atoolu_01WubcaEye7bZM7D7bReyy3Y",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "ToolSearch",
+              "input": {
+                "query": "select:WebSearch",
+                "max_results": 1
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "orca:claude-tool%3A16acdec1-db2b-4e54-b876-5c39cac777b6%3Atoolu_011u9Q7GdmoGneeE6ppuZw2H",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "WebSearch",
+              "input": {
+                "query": "Bun latest release version",
+                "mode": "standard"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "claude:16acdec1-db2b-4e54-b876-5c39cac777b6:block%3Amsg_011ChLocgk95Ny9p2UzE97Pn%3A0",
+          "role": "reasoning",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:claude-tool%3A16acdec1-db2b-4e54-b876-5c39cac777b6%3Atoolu_011dyNUqS4Z9PNF21RH773pJ",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "Bash",
+              "input": {
+                "command": "curl -sIL https://github.com/oven-sh/bun/releases/latest | grep -i '^location'",
+                "description": "Resolve Bun latest release redirect on GitHub"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "claude:16acdec1-db2b-4e54-b876-5c39cac777b6:block%3Amsg_011ChLod8CqmnfKtyvje2LD2%3A0",
+          "role": "reasoning",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:claude-tool%3A16acdec1-db2b-4e54-b876-5c39cac777b6%3Atoolu_01Wa6g79yuLWLTEeNSn2A18Y",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "Bash",
+              "input": {
+                "command": "curl -sL https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5 | grep -o '<title>[^<]*</title>'",
+                "description": "Read the release page title"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "orca:claude-tool%3A16acdec1-db2b-4e54-b876-5c39cac777b6%3Atoolu_01TA9v8PXmbFaibieX8opkRo",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "Bash",
+              "input": {
+                "command": "orca orchestration send --type worker_done",
+                "description": "Report result to coordinator"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "claude:16acdec1-db2b-4e54-b876-5c39cac777b6:block%3Amsg_011ChLodi4oGMJeuVPKR9XaF%3A0",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

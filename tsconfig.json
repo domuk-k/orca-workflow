@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "types": ["bun", "orca", "orca-worker", "orca-frame"],
+    "lib": ["ES2022", "DOM"],
+    "typeRoots": ["./node_modules/@types", "./plugin/.orca/types"]
+  },
+  "include": ["src", "plugin/src", "plugin/.orca/types", "scripts", "tests"]
+}

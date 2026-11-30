@@ -1,0 +1,3 @@
+#!/bin/sh
+# Type check, lint and the document link check. Fast on purpose; `bun run verify` is the full gate.
+exec bun run check

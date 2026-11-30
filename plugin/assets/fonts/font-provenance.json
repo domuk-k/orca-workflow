@@ -1,0 +1,9 @@
+{
+  "source": "https://raw.githubusercontent.com/stablyai/orca/9c6d2ed1e7990d47c7a984805aaaa7882c7bdc43/src/renderer/src/assets/fonts/Geist-Variable.woff2",
+  "orcaCommit": "9c6d2ed1e7990d47c7a984805aaaa7882c7bdc43",
+  "fontSha256": "206f01ed08e05c98a51daa7472331c3c71bbb8c1f9d55ea8c70074f3c528a706",
+  "license": "GEIST-LICENSE.txt",
+  "licenseSource": "https://raw.githubusercontent.com/vercel/geist-font/main/OFL.txt",
+  "licenseSha256": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
+  "checkedAt": "2026-11-18"
+}

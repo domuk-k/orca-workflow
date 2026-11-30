@@ -1,0 +1,33 @@
+{
+  "id": "workflow",
+  "name": "Orca Workflow",
+  "version": "0.1.0",
+  "description": "Run your workspace's workflows and follow their runs. The trusted worker runs with your OS user permissions.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.247"
+  },
+  "pluginApi": 1,
+  "execution": "trusted-worker",
+  "main": "dist/worker.js",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "review",
+        "title": "Orca Workflow",
+        "icon": "book",
+        "entry": "dist/panel.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "manifestVersion": 2
+}

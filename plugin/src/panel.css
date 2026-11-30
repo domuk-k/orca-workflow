@@ -1,0 +1,291 @@
+@import "tailwindcss" source(none);
+@source "./*.tsx";
+@source "../vendor/shadcn/*.tsx";
+@import "../vendor/plain-agent-ui/tokens.css";
+@custom-variant dark (&:where(.dark, .dark *));
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  /* A swap would redraw every line once the font arrives; the file is local, so wait for it. */
+  font-display: block;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-graph-muted: var(--graph-muted);
+  --color-graph-accent: var(--graph-accent);
+  --radius-sm: max(0px, calc(var(--radius) - 4px));
+  --radius-md: max(0px, calc(var(--radius) - 2px));
+  --radius-lg: var(--radius);
+  --font-sans: var(--orca-font-sans, "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --font-mono: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+:root {
+  color-scheme: light dark;
+  --background: var(--orca-background, light-dark(#fafafa, #18191b));
+  --foreground: var(--orca-foreground, light-dark(#24262a, #e6e7e9));
+  --card: var(--orca-card, var(--background));
+  --card-foreground: var(--orca-card-foreground, var(--foreground));
+  --popover: var(--orca-popover, var(--background));
+  --popover-foreground: var(--orca-popover-foreground, var(--foreground));
+  --primary: var(--orca-primary, var(--foreground));
+  --primary-foreground: var(--orca-primary-foreground, var(--background));
+  --secondary: var(--orca-secondary, light-dark(#efeff0, #2c2d30));
+  --secondary-foreground: var(--orca-secondary-foreground, var(--foreground));
+  --muted: var(--orca-muted, var(--secondary));
+  --muted-foreground: var(--orca-muted-foreground, light-dark(#5c626c, #b1b5bd));
+  --accent: var(--orca-accent, var(--secondary));
+  --accent-foreground: var(--orca-accent-foreground, var(--foreground));
+  --destructive: var(--orca-destructive, light-dark(#b42318, #ffb4ab));
+  --destructive-foreground: var(--orca-destructive-foreground, var(--background));
+  --border: var(--orca-border, light-dark(#c4c7cd, #50555e));
+  --input: var(--orca-input, light-dark(#fff, #222326));
+  --ring: var(--orca-ring, light-dark(#215f9c, #a3cdf7));
+  --radius: var(--orca-radius, 0.5rem);
+  --graph-muted: var(--muted-foreground);
+  --graph-accent: var(--foreground);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
+}
+html.light { color-scheme: light; }
+html.dark { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-inline-size: 0; font-family: var(--font-sans); font-size: .875rem; line-height: 1.6; letter-spacing: normal; -webkit-font-smoothing: antialiased; }
+main { max-inline-size: 760px; margin-inline: auto; padding: 24px clamp(16px, 4vw, 36px) 40px; overflow-wrap: anywhere; }
+header { margin-block-end: 20px; }
+h1 { font-size: 22px; line-height: 1.25; font-weight: 650; margin-block: 12px 8px; }
+h2 { font-size: 17px; font-weight: 650; margin-block: 0 12px; }
+h3 { font-size: 16px; font-weight: 600; margin-block: 0 10px; }
+h4 { font-size: 14px; font-weight: 600; margin-block: 16px 4px; }
+p { margin-block: 0 12px; white-space: pre-wrap; }
+.muted { color: var(--muted-foreground); font-size: 12px; }
+.question-field { margin-block: 16px 12px; }
+.question-field label { display: block; font-weight: 600; }
+form { padding-block: 16px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; padding: 12px; background: var(--muted); }
+code { font-family: var(--font-mono); font-size: .9em; }
+pre code { font-size: inherit; }
+dl { font-size: 12px; }
+dt { color: var(--muted-foreground); margin-block-start: 8px; }
+dd { margin-inline-start: 0; }
+@media (forced-colors: active) { [data-slot]:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; } }
+
+.panel-shell {
+  container: panel / inline-size;
+  --panel-gutter: 12px;
+  /* The block size of a two-line list row, for placeholders that hold its place. */
+  --panel-row: 2.875rem;
+  --panel-text: .8125rem;
+  --panel-caption: .75rem;
+  --panel-label: .6875rem;
+  --panel-heading: .875rem;
+  --panel-title: .9375rem;
+  --paui-info: var(--ring);
+  --paui-success: light-dark(#17624a, #8ddfb0);
+  --paui-warn: light-dark(#86430b, #f4bd77);
+  --paui-canvas: var(--background);
+  --paui-surface: var(--card);
+  --paui-surface-raised: var(--popover);
+  --paui-subtle: var(--muted);
+  --paui-ink: var(--foreground);
+  --paui-muted: var(--muted-foreground);
+  --paui-faint: var(--muted-foreground);
+  --paui-border: var(--border);
+  --paui-border-strong: var(--border);
+  --paui-focus: var(--ring);
+  --paui-accent: var(--ring);
+  --paui-danger: var(--destructive);
+  --paui-danger-soft: color-mix(in srgb, var(--destructive) 18%, var(--card));
+  --paui-chart-grid: var(--border);
+  --paui-chart-line: var(--ring);
+  --paui-chart-selection: var(--ring);
+  --paui-lanes-done-bar: color-mix(in srgb, var(--foreground) 23%, var(--card));
+  --paui-lanes-running-bar: color-mix(in srgb, var(--paui-info) 32%, var(--card));
+  --paui-waterfall-selection: color-mix(in srgb, var(--ring) 16%, var(--card));
+  --paui-font: var(--font-sans);
+  max-inline-size: 600px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px var(--panel-gutter) 24px;
+  font-size: var(--panel-text);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.panel-shell h1, .panel-shell h2, .panel-shell h3 { line-height: 1.3; text-wrap: balance; }
+.panel-shell h1 { margin: 0; font-size: var(--panel-title); }
+.panel-shell h2 { margin: 0; font-size: var(--panel-heading); }
+.panel-shell h3 { margin: 8px 0 4px; font-size: .9375rem; }
+.panel-shell p { margin: 0 0 6px; text-wrap: pretty; }
+.panel-shell small, .panel-shell .muted { color: var(--muted-foreground); font-size: var(--panel-caption); line-height: 1.4; }
+/* Full-bleed blocks reach the panel edge; their content keeps the shell gutter. */
+.panel-section, .panel-row {
+  margin-inline: calc(-1 * var(--panel-gutter));
+  padding-inline: var(--panel-gutter);
+  min-inline-size: 0;
+}
+.panel-section { padding-block: 0 6px; border-block-end: 1px solid var(--border); }
+.panel-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 6px 2px;
+  color: var(--muted-foreground);
+  font-size: var(--panel-label);
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.panel-shell .panel-label h2 { font: inherit; letter-spacing: inherit; }
+.panel-label > :not(h2) { margin-inline-start: auto; font-size: var(--panel-caption); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.panel-list { display: grid; min-inline-size: 0; }
+.panel-row {
+  text-align: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  padding-block: 6px;
+  inline-size: calc(100% + 2 * var(--panel-gutter));
+  font-size: var(--panel-text);
+  cursor: pointer;
+}
+.panel-row > span:first-child, .panel-row-text { flex: 1; min-inline-size: 0; }
+.panel-row :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-row strong { font-weight: 500; }
+.panel-row svg { flex: none; inline-size: 14px; block-size: 14px; margin-block-start: 3px; color: var(--muted-foreground); }
+.panel-row time { flex: none; color: var(--muted-foreground); font-size: var(--panel-caption); font-variant-numeric: tabular-nums; }
+.panel-row > small { flex: none; color: var(--muted-foreground); font-size: var(--panel-caption); }
+.panel-row:disabled { cursor: default; opacity: .5; }
+.panel-shell svg.lucide { flex: none; inline-size: 14px; block-size: 14px; }
+.panel-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding-block: 4px; color: var(--muted-foreground); font-size: var(--panel-caption); }
+.panel-summary { font-variant-numeric: tabular-nums; }
+.panel-summary > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-shell .panel-summary-meta { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-shell .panel-run-note { min-block-size: 2lh; }
+.panel-summary strong { color: var(--foreground); font-size: var(--panel-text); font-weight: 500; }
+.panel-steps, .panel-fields { margin: 0; padding: 0; list-style: none; }
+.panel-steps li { display: flex; align-items: flex-start; gap: 8px; padding-block: 3px; }
+.panel-steps li > svg { margin-block-start: 3px; }
+.panel-steps li > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.panel-steps li > small { flex: none; font-variant-numeric: tabular-nums; }
+.panel-shell h3.panel-phase { margin: 8px 0 2px; color: var(--muted-foreground); font-size: var(--panel-caption); font-weight: 600; }
+/* Read-only Affika rows (the Flow tab's call sites and findings), sized like the step list's rows. */
+.workflow-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --paui-row-font-size: var(--panel-text);
+  --paui-row-meta-size: var(--panel-caption);
+  --paui-row-padding-inline: 0px;
+  --paui-row-min-height: 26px;
+}
+/* The run screen spaces its header, tabs and content like the workflow screen does. */
+.workflow-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* The Flow tab: phases read as headings, their call sites sit under them. */
+.workflow-outline > h3.panel-phase { margin-block-start: 14px; }
+.workflow-outline > :is(ul, p) { padding-inline-start: 12px; }
+.workflow-outline > p { margin: 0; }
+.workflow-placeholder {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--panel-caption);
+}
+.panel-fields li { display: flex; justify-content: space-between; gap: 8px; padding-block: 3px; }
+.panel-fields li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.panel-fields li > span small { display: block; }
+.panel-fields code { font-family: var(--font-mono); font-size: var(--panel-caption); }
+.panel-fields li > small { flex: none; font-variant-numeric: tabular-nums; }
+/* A segmented control like the one Orca's Checks panel uses to filter comments. */
+.panel-shell paui-compact-tabs::part(tablist) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  overflow: visible;
+}
+.panel-shell paui-compact-tabs button {
+  min-block-size: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: var(--panel-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.panel-shell paui-compact-tabs button[aria-selected="true"] { background: var(--muted); color: var(--foreground); }
+.panel-shell paui-empty-state { padding: 4px 0; border: 0; }
+.panel-shell paui-skeleton { padding-block: 6px; }
+/* `p` keeps author line breaks; inside a component that would draw its template whitespace. */
+.panel-shell :is(paui-tooltip, paui-empty-state, paui-skeleton) { white-space: normal; }
+.panel-shell paui-tooltip { flex: none; }
+.panel-shell paui-approval-card { display: block; margin-block: 8px; }
+.panel-shell paui-tool-call-group { display: block; margin-block: 2px; }
+.panel-shell paui-step-list {
+  --paui-row-font-size: var(--panel-text);
+  --paui-row-meta-size: var(--panel-caption);
+  --paui-row-padding-inline: 0px;
+  --paui-row-min-height: 26px;
+}
+.panel-shell form.panel-section { padding: 0 var(--panel-gutter) 10px; }
+.panel-shell .question-field > small { display: block; margin-block-end: 3px; }
+.panel-shell .question-field label small { font-weight: 400; }
+.panel-shell form.panel-section textarea { min-block-size: 2.125rem; max-block-size: 7lh; }
+.panel-shell .question-field textarea + textarea { margin-block-start: 4px; }
+.panel-shell fieldset.question-field { border: 0; padding: 0; min-inline-size: 0; }
+.panel-shell fieldset.question-field legend { padding: 0; font-weight: 500; }
+.panel-inline-fields { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.panel-inline-fields label { display: flex; align-items: center; gap: 5px; font-weight: 400; }
+.panel-inline-fields input { inline-size: 6em; }
+.panel-label select { max-inline-size: 60%; color: var(--foreground); background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; font: inherit; font-size: var(--panel-caption); letter-spacing: 0; text-transform: none; }
+.panel-row:hover:enabled { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.panel-shell svg[data-tone="success"] { color: var(--paui-success); }
+.panel-shell svg[data-tone="warning"] { color: var(--paui-warn); }
+.panel-shell svg[data-tone="danger"] { color: var(--destructive); }
+.panel-shell svg[data-tone="info"] { color: var(--paui-info); }
+@media (prefers-reduced-motion: no-preference) {
+  .panel-spin { animation: panel-spin 1s linear infinite; }
+}
+@keyframes panel-spin { to { rotate: 360deg; } }
+.panel-link { justify-self: start; cursor: pointer; color: var(--foreground); border-radius: 4px; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .2em; font-size: var(--panel-caption); padding: 3px 0; }
+.panel-shell button:focus-visible, .panel-shell :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.panel-shell form { padding: 0; }
+.panel-shell .question-field { margin-block: 0 10px; }
+.panel-shell .question-field label { font-weight: 500; }
+.panel-shell :is(textarea, input) { font-size: var(--panel-text); }
+.panel-shell :is(select, input[type="number"]) { color: var(--foreground); background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; max-inline-size: 100%; }
+.panel-stack { display: grid; gap: 5px; min-inline-size: 0; }

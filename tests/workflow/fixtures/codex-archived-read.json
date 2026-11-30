@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "result": {
+    "provider": "codex",
+    "projection": {
+      "provider": null
+    },
+    "transcript": {
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4X2FhNTIxYmZmMmE4NiIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IkxYaHdfV2lvWmdwTWduV0phQmRuNll4VFh3NGIxbEJVIiwicCI6NX0",
+      "limited": true,
+      "returnedMessageCount": 5,
+      "messages": [
+        {
+          "id": "orca:provider-frame%3Acodex%3A8879b84b-57e6-4faa-9bca-26deaead41d2%3A1",
+          "role": "system",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:1795480070316-129d0aa6034e0902bdb58746202ab8bc",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "codex:01a20af3-aae9-76d3-867d-f9233aa91bc2:01a20af3-ac06-7330-b3df-05eb8543f11a:1",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:codex-item%3A01a20af3-aae9-76d3-867d-f9233aa91bc2%3Aexec-ec0c5fdf-938f-4659-a65e-a52cb86d7ca7",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "shell",
+              "input": {
+                "command": "orca orchestration send --type worker_done",
+                "cwd": "/workspace"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "codex:01a20af3-aae9-76d3-867d-f9233aa91bc2:01a20af3-ac06-7330-b3df-05eb8543f11a:2",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

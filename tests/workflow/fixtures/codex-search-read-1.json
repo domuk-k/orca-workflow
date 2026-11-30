@@ -1,0 +1,120 @@
+{
+  "ok": true,
+  "result": {
+    "provider": "codex",
+    "projection": {
+      "provider": {
+        "id": "codex",
+        "model": "gpt-6.2-astra"
+      }
+    },
+    "transcript": {
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzJmMTkwOTZkZGJmYiIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IkFNLWRFWWk1bkpCM2FSMkpwRmJCajJqX1pSZVQ0VTFGIiwicCI6N30",
+      "limited": true,
+      "returnedMessageCount": 7,
+      "messages": [
+        {
+          "id": "orca:provider-frame%3Acodex%3A2f030e06-6688-4d62-b585-a938d13bd391%3A1",
+          "role": "system",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:1795424836628-9dad14197fe33c13235edceb6aa66629",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "codex:01a207a8-defe-7b02-85b1-8d7f32d30364:01a207a8-e05c-7701-b8a4-b60a042c711a:1",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "id": "orca:codex-item%3A01a207a8-defe-7b02-85b1-8d7f32d30364%3Aexec-f287cdb8-dc82-4dbd-b91c-e293ef12d3c7",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "web_search",
+              "input": {
+                "query": "latest stable Bun JavaScript runtime release github oven-sh/bun releases latest",
+                "description": "search",
+                "action": {
+                  "type": "search",
+                  "query": "latest stable Bun JavaScript runtime release github oven-sh/bun releases latest",
+                  "queries": null
+                }
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "orca:codex-item%3A01a207a8-defe-7b02-85b1-8d7f32d30364%3Aexec-3b34b860-9f24-4dbe-9a75-24c317e3d367",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "web_search",
+              "input": {
+                "query": "https://github.com/oven-sh/bun/releases/latest",
+                "url": "https://github.com/oven-sh/bun/releases/latest",
+                "description": "openPage",
+                "action": {
+                  "type": "openPage",
+                  "url": "https://github.com/oven-sh/bun/releases/latest"
+                }
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "orca:codex-item%3A01a207a8-defe-7b02-85b1-8d7f32d30364%3Aexec-9cd014ef-311d-444e-92ca-7f9525b2f8c9",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "shell",
+              "input": {
+                "command": "orca orchestration send --type worker_done",
+                "cwd": "/workspace"
+              }
+            },
+            {
+              "type": "tool-result"
+            }
+          ]
+        },
+        {
+          "id": "codex:01a207a8-defe-7b02-85b1-8d7f32d30364:01a207a8-e05c-7701-b8a4-b60a042c711a:2",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
