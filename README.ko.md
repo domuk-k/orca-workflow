@@ -6,6 +6,18 @@ Orca Workflow는 Orca의 플러그인이다. Orca는 워크트리에서 코딩 �
 
 워크플로는 프로젝트에 두는 JavaScript 파일 하나다. 여러 에이전트를 정해진 순서로 돌리고 결과 파일을 돌려준다. 스크립트의 `agent()` 호출 하나가 Orca 워커 하나가 된다. 엔진은 스크립트를 진행하고, 응답을 JSON Schema로 검사하고, 무엇을 하기 전에 먼저 journal에 적는다. 엔진이 죽어도 패널에서 run을 이어 돌릴 수 있다.
 
+## 화면
+
+<table>
+  <tr>
+    <td><img src="docs/images/progress.png" width="260" alt="release-notes 워크플로가 도는 중인 Progress 탭. 세 단계가 Codex와 Claude에서 나란히 돌았고 마지막 단계가 도는 중이다"></td>
+    <td><img src="docs/images/timeline.png" width="260" alt="같은 run의 Timeline 탭. 단계마다 걸린 시간과 provider 표시가 한 시간 축에 있다"></td>
+    <td><img src="docs/images/result.png" width="260" alt="같은 run의 Result 탭. 기록이 있는 곳, 워크스페이스에 넣은 release-notes.md, 에이전트들의 자식 워크스페이스"></td>
+  </tr>
+</table>
+
+빌드한 패널을 예시 데이터로 브라우저에 그린 화면이다.
+
 ## 필요한 것
 
 - macOS.
@@ -171,4 +183,5 @@ MIT. [LICENSE](LICENSE)를 본다. `plugin/vendor/plain-agent-ui/`의 벤더 파
 - [Developing](docs/DEVELOPING.md): 검사, 로컬 설치, 실행 중인 Orca에서 확인하기.
 - [Releasing the plugin](docs/RELEASE.md): 릴리스 커밋, Git에서 설치하기, 설치 뒤 디스크에 남는 것.
 - [Orca CLI observations](docs/orca-cli/README.md): 확인한 버전에서 Orca CLI가 어떻게 동작했는지. 엔진의 주석이 인용한다.
+- [Contributing](CONTRIBUTING.md): 준비, 변경이 통과해야 하는 검사, 변경에 담을 것 (영어).
 - [AGENTS.md](AGENTS.md): 이 저장소를 고치는 사람과 코딩 에이전트를 위한 규칙.

@@ -6,6 +6,18 @@ Orca Workflow is a plugin for Orca, the desktop app that runs coding agents in w
 
 A workflow is one JavaScript file in your project that runs several agents in a fixed order and hands back files. Each `agent()` call in the script becomes one Orca worker. The engine moves the script forward, checks each reply against a JSON Schema, and writes every step to a journal before it acts. If the engine dies, you can resume the run from the panel.
 
+## Screens
+
+<table>
+  <tr>
+    <td><img src="docs/images/progress.png" width="260" alt="Progress tab of a running release-notes workflow: three steps ran in parallel on Codex and Claude, and the last step is running"></td>
+    <td><img src="docs/images/timeline.png" width="260" alt="Timeline tab of the same run: each phase and step on one time axis, with its duration and provider mark"></td>
+    <td><img src="docs/images/result.png" width="260" alt="Result tab of the same run: where its record is kept, release-notes.md put into the workspace, and the child workspace of the agents"></td>
+  </tr>
+</table>
+
+These are the built panel rendered in a browser with sample data.
+
 ## What you need
 
 - macOS.
@@ -169,4 +181,5 @@ MIT. See [LICENSE](LICENSE). The vendored files in `plugin/vendor/plain-agent-ui
 - [Developing](docs/DEVELOPING.md): checks, local installs, and checks against a running Orca.
 - [Releasing the plugin](docs/RELEASE.md): release commits, installing from Git, and what an install leaves on disk.
 - [Orca CLI observations](docs/orca-cli/README.md): how the Orca CLI behaved on the versions tested, cited by the engine's comments.
+- [Contributing](CONTRIBUTING.md): setup, the check a change must pass, and what a change should include.
 - [AGENTS.md](AGENTS.md): rules for anyone, person or coding agent, who changes this repository.
