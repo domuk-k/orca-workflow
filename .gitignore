@@ -1,10 +1,17 @@
-/research/
-.audit/
+# Dependencies and build output. The plugin is built into plugin/dist.
 node_modules/
 dist/
+
+# Local environment files.
 .env
 .env.*
 !.env.example
 .DS_Store
-notes/
+
+# A workspace's own workflows, their tests and exported results. The tests use
+# the fixtures under tests/workflow/fixtures instead.
 .odw/
+
+# The maintainer's working notes and local evidence. Not part of the project.
+notes/
+.audit/
