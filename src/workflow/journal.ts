@@ -287,7 +287,7 @@ export function takeLock(path: string): () => void {
       if (found === undefined) continue; // released between our two calls
       const held = holder(path, found);
       if (held) throw new JournalRefused(held.refusal);
-      // ponytail: a marker stays behind for each stale lock taken over. Removing it would let a slow
+      // Known limit: a marker stays behind for each stale lock taken over. Removing it would let a slow
       // contender that read the same stale content replace the new holder's live lock.
       const marker = `${path}.taken-${createHash("sha256").update(found).digest("hex").slice(0, 16)}`;
       try {

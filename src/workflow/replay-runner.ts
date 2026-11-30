@@ -51,7 +51,7 @@ export const FixtureSchema = z.object({
 export type Fixture = z.infer<typeof FixtureSchema>;
 
 /**
- * Answers each agent from one case's recorded replies, matched as the old engine's test runner
+ * Answers each agent from one case's recorded replies, matched as the test runner of the engine this one replaced
  * matched them: the first entry whose label, phase and prompt all hold, where label and phase are
  * globs (`*`, `?`) and prompt is a substring. A `once` entry answers one agent and is used up, so
  * agents sharing a label take its entries in turn. Otherwise the case's default, then the file's.

@@ -185,8 +185,8 @@ export function fakeOrca(...repos: string[]) {
           if (run.boundTo === handle) run.boundTo = null;
       }),
     /**
-     * A handle this Orca no longer knows; it gets `stable_pane_required` (s1.md item 1). Guess: it
-     * no longer holds any Run either.
+     * A handle this Orca no longer knows; it gets `stable_pane_required` (s1.md item 1). Assumed, not
+     * observed: it no longer holds any Run either.
      */
     forgetTerminal: (handle: string) =>
       change((s) => {

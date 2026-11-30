@@ -26,7 +26,7 @@ import { readRegularFile, writeDurably } from "./workflow-file";
 export type ResultFile = { filename: string; content: string };
 type DeclaredFile = { filename: string; sha256: string };
 
-// The rule the old engine applied to deliverables, kept so existing workflows hand over the same files.
+// The rule the engine this one replaced applied to deliverables, kept so existing workflows hand over the same files.
 const Deliverables = z
   .array(
     z.object({
@@ -60,7 +60,7 @@ export function resultFiles(value: unknown): ResultFile[] {
       content: markdown,
     }));
   }
-  // What the old engine showed for a result without deliverables.
+  // What the engine this one replaced showed for a result without deliverables.
   return [
     {
       filename: "workflow-result.json",
@@ -206,9 +206,9 @@ function exportOne(
     refused(`It could not be written: ${(error as Error).message}`);
   let fd: number;
   try {
-    // ponytail: the folder is checked again right before each write, which narrows the gap in
+    // Known limit: the folder is checked again right before each write, which narrows the gap in
     // which it could be swapped for a link but does not close it. Node has no openat; holding a
-    // directory handle would.
+    // directory handle would close it.
     if (realpathSync(target) !== target)
       return refused(
         "The folder stopped being a plain folder inside the workspace.",

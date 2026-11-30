@@ -35,7 +35,7 @@ const CLOSE_MS = 2_000;
 // oldest mail: the read is repeated with a larger limit up to the cap.
 const INBOX_LIMIT = 1000;
 const INBOX_CAP = 64_000;
-// Guess: no worker transcript needs more pages than this; the cap only bounds a cursor that loops.
+// Assumed, not observed: no worker transcript needs more pages than this; the cap only bounds a cursor that loops.
 const READ_PAGES = 100;
 // A handle Orca cannot use at all: no --from (s3.md) or an unknown one (s1.md item 1). A closed
 // handle is accepted as a sender; it is refused only through `consumer_fenced` (s1.md items 1, 13).
@@ -47,13 +47,14 @@ const LOST_TERMINAL = new Set([
 // message names the holder (s1.md item 8).
 const FENCED = new Set(["consumer_fenced", "consumer_taken"]);
 // A `--worktree path:` Orca does not know (g8-g9-g10.md G8.1). For the run's shared workspace it
-// means the workspace was removed. Guess: `worktree rm` of a removed one answers the same.
+// means the workspace was removed. Assumed, not
+// observed: `worktree rm` of a removed one answers the same.
 const GONE = new Set(["selector_not_found"]);
 const REFUSED = new Set([...LOST_TERMINAL, ...FENCED]);
 // Orca is not running (s14.md), or the CLI printed nothing, so the call may or may not have landed.
 // Both are retried; every mutation the runner retries carries a noted --retry-request, except
-// `terminal create`, which has none (s1.md item 6). Guess: an empty reply happens at all; S1 could
-// not provoke one.
+// `terminal create`, which has none (s1.md item 6). Assumed, not observed: that an empty reply happens at
+// all. The checks in s1.md could not provoke one.
 const ORCA_DOWN = new Set(["runtime_unavailable", "no_reply"]);
 
 class OrcaError extends Error {
@@ -320,8 +321,8 @@ export function createOrcaRunner(options: {
   }
 
   /**
-   * The shared workspace is gone, so a new one is made, and a new coordinator inside it. Guess: a
-   * removed workspace takes its terminals with it.
+   * The shared workspace is gone, so a new one is made, and a new coordinator inside it. Assumed,
+   * not observed: a removed workspace takes its terminals with it.
    */
   function forgetGroup() {
     if (!options.replaceLostWorkspace)
@@ -707,7 +708,7 @@ export function createOrcaRunner(options: {
       if (!state.mail.has(message.id)) record({ kind: "mail", ...message });
   }
 
-  /** One pass of the S3 order: peek, note, note the consume, consume, note (s3.md, last section). */
+  /** One pass of the read order from s3.md: peek, note, note the consume, consume, note (s3.md, last section). */
   async function readMail(windowMs: number) {
     if (!state.consuming) {
       const peeked = Messages.parse(
@@ -872,7 +873,8 @@ export function createOrcaRunner(options: {
         ]);
         pages.push({ result });
         const next = TranscriptPage.parse(result).transcript;
-        // A last page keeps returning its own cursor with `limited: false` (worker-read, 2026-11-24).
+        // A last page keeps returning its own cursor with `limited: false` (seen in a real
+        // `worker-read` on 2026-11-24; no note in docs/orca-cli/ records it).
         if (!next?.limited || !next.nextCursor || next.nextCursor === cursor)
           break;
         cursor = next.nextCursor;

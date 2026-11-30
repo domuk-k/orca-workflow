@@ -497,8 +497,9 @@ export function checkScript(source: string, fileName: string): CheckReport {
       !(optionalOk && p.questionDotToken)
     );
   };
-  // ponytail: guards are matched by expression text, not data flow, so a guard on `rs[i]` still
-  // counts after `i` changes. Enough for the guards scripts write; a real flow analysis if it is not.
+  // Known limit: guards are matched by expression text, not data flow, so a guard on `rs[i]` still
+  // counts after `i` changes. That is enough for the guards scripts write; a real data-flow analysis
+  // would lift it.
   const same = (a: ts.Expression, b: ts.Expression) =>
     unwrap(a).getText(sf).replace(/\s+/g, "") ===
     unwrap(b).getText(sf).replace(/\s+/g, "");

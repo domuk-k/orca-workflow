@@ -1,5 +1,5 @@
 // Stands in for the `orca` CLI. Reply shapes and rules follow docs/orca-cli/s3.md (Orca 1.4.271)
-// unless a line says "guess". Notes cited as (s1.md item 1) are in docs/orca-cli/; names such as
+// unless a line says "Assumed, not observed". Notes cited as (s1.md item 1) are in docs/orca-cli/; names such as
 // s12/create.json are raw captures that those notes summarize and that are not published. The state lives in a file, so a second process sees the same Orca.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -128,7 +128,7 @@ const fingerprintOf = (extra = []) =>
 
 /**
  * g8-g9-g10.md G8.1: a `--worktree path:` that is no registered workspace root. Workspaces are the
- * repos the test registered and the children `worktree create` made. The message is a guess.
+ * repos the test registered and the children `worktree create` made. The message is assumed, not observed.
  */
 const unknownWorktree = (s, selector = "") => {
   const path = selector.startsWith("path:") ? selector.slice("path:".length) : undefined;
@@ -232,7 +232,7 @@ if (command === "worktree rm") {
     vacate(s, path);
     return true;
   });
-  // Guess: a workspace that is already gone answers like an unknown selector (G8.1).
+  // Assumed, not observed: a workspace that is already gone answers like an unknown selector (g8-g9-g10.md G8.1).
   if (!removed) fail(...unknownWorktree({ worktrees: [] }, flag("--worktree")));
   ok({ removed: true });
 }
@@ -381,15 +381,15 @@ if (command === "orchestration worker-show") {
 }
 
 /**
- * The concise reply (worker-read on ctx_b87e5270e9a5, 2026-11-24): pages in order, each with a
- * cursor to the next; the last page keeps its own cursor and says `limited: false`. Guess: a worker
- * with no transcript gets terminal output, which has no messages.
+ * The concise reply (seen in a real `worker-read` on 2026-11-24; no note records it): pages in order, each with a
+ * cursor to the next; the last page keeps its own cursor and says `limited: false`. Assumed, not
+ * observed: a worker with no transcript gets terminal output, which has no messages.
  */
 if (command === "orchestration worker-read") {
   const dispatchId = flag("--dispatch");
   const pages = await locked((s) => s.transcripts?.[dispatchId]);
   if (!pages) ok({ dispatchId, source: "terminal", provider: null, transcript: null });
-  if (pages === "refused") fail("internal_error", "worker-read failed"); // guess: any refusal
+  if (pages === "refused") fail("internal_error", "worker-read failed"); // Assumed, not observed: any refusal
   const at = flag("--cursor") ? Number(flag("--cursor").slice("owr1_".length)) : 0;
   const last = at >= pages.length - 1;
   const cursor = `owr1_${last ? at : at + 1}`;

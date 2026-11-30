@@ -544,8 +544,8 @@ export const testFileOf = (script: string) =>
   join(dirname(dirname(script)), "tests", `${basename(script, ".js")}.json`);
 
 /**
- * The workspace, then each parent up to the nearest holding `.git`, as the old engine's catalog
- * walked them. A parent the current user does not own ends the walk, as git's safe.directory does.
+ * The workspace, then each parent up to the nearest holding `.git`, as the catalog of the engine this
+ * one replaced walked them. A parent the current user does not own ends the walk, as git's safe.directory does.
  */
 export function projectLevels(start: string): string[] {
   const levels: string[] = [];
