@@ -4,7 +4,8 @@ import type { Exported } from "./workflow-run";
  * A path as a person reads it, with their home folder as `~`. The frame cannot ask for the home
  * folder, so it is read from the path itself.
  */
-// ponytail: knows only /Users/<name> and /home/<name>; a home elsewhere shows in full.
+// Known limit: knows only /Users/<name> and /home/<name>; a home elsewhere shows in full. Reading
+// the home folder from the host would lift it.
 export const tilde = (path: string) =>
   path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
 

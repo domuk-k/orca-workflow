@@ -328,7 +328,8 @@ function StepList({
   for (const { group } of shown)
     if (group !== undefined) sizes.set(group, (sizes.get(group) ?? 0) + 1);
   // The group string is also the marker's text, so it says how many ran together.
-  // ponytail: two adjacent groups of the same size read as one; a separate marker label upstream fixes it.
+  // Known limit: two adjacent groups of the same size read as one. A marker label separate from the
+  // group string, set where the groups are made, would lift it.
   const groupText = (group: string | undefined) => {
     const size = group === undefined ? 0 : (sizes.get(group) ?? 0);
     return size > 1 ? plural(size, "step") : undefined;
@@ -778,7 +779,8 @@ export function StepView({
  * expression filled in at run time.
  */
 function OutlineLabel({ label }: { label: string }) {
-  // ponytail: a `}` inside an expression ends the placeholder early; the text stays readable.
+  // Known limit: a `}` inside an expression ends the placeholder early; the text stays readable.
+  // Parsing the template as code would lift it.
   const parts = label.split(/\$\{([^}]*)\}/);
   return parts.map((part, index) =>
     index % 2 === 0 ? (
