@@ -179,7 +179,7 @@ This command runs the build, the type check, the linter, the document link check
 
 ## Status and limits
 
-- The version is 0.1.1. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
+- The version is 0.1.2. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
 - A live run spends your own agent quota. Each `agent()` call starts a worker on the agent and model you set in Orca, unless the script names one.
 - The plugin runs a trusted worker with your OS user permissions. A workflow's `exec()` runs commands on your machine, and `fetch()` reaches the network. Both also run for real in a test run. Read a workflow before you run it.
 - A run starts at most 30 agents in total and 8 at a time.
