@@ -23,6 +23,6 @@ If `notes/AGENTS.local.md` exists, read it too: the maintainer's local rules.
 - **Only `src/workflow/run-store.ts` knows the layout of a run folder.** Do not build run paths or file names anywhere else.
 - **Panel state logic lives in plain TypeScript, outside React hooks.** Panel text is English.
 - **Import each file directly.** Do not re-export through an `index.ts` barrel file.
-- **Do not edit the vendored files under `plugin/vendor/`.** They are copies of Affika UI. `SOURCE.json` records their hashes, and the build checks them. If a component is missing something, work around it in `plugin/src/`.
+- **Do not edit the vendored files under `plugin/vendor/`.** The build checks the shadcn files against their hashes in `SOURCE.json`. If a component is missing something, work around it in `plugin/src/`.
 - **Live agent runs cost money.** Use the cheaper checks first, in the order that [docs/DEVELOPING.md](docs/DEVELOPING.md) gives. Install or remove plugins and start live runs only when the person you work for asks.
 - **Commit scopes name an area:** `engine`, `cli`, `ui`, `packaging`, `scripts`, `tooling`, or `specs`. One commit has one scope. Use conventional commit types (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).

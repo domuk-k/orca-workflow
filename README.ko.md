@@ -162,8 +162,8 @@ run에도 화면이 셋 있다.
 | `src/workflow/` | 엔진. 스크립트 host, Orca 워커 runner, 재생 runner, 검사기, journal, 실행 저장소 |
 | `src/cli/main.ts` | CLI. 플러그인 워커와 run마다 뜨는 엔진 프로세스가 같은 코드를 쓴다 |
 | `src/contracts/` | 패널, 워커, 엔진이 함께 쓰는 요청과 응답의 형태 |
-| `plugin/src/` | 패널과 플러그인 워커 |
-| `plugin/vendor/plain-agent-ui/` | Affika UI(MIT)의 UI 컴포넌트. 고치지 않고 그대로 복사했다 |
+| `plugin/src/` | React 패널, Orca 테마 스타일, 플러그인 워커 |
+| `plugin/vendor/shadcn/` | 버튼과 텍스트 입력 영역 |
 | `scripts/` | 빌드, 릴리스, 패키지 검사, 문서 링크 검사, `dump-replies.ts` |
 | `tests/` | 테스트. 가짜 `orca`를 쓰고 모델을 부르지 않는다 |
 
@@ -179,7 +179,7 @@ bun run verify
 
 ## 상태와 한계
 
-- 버전은 0.1.2이다. Apple Silicon Mac 한 대에서만 돌려 봤다. Intel Mac은 확인하지 않았다. 저장 경로와 `orca` 찾기가 macOS의 앱 배치를 전제하므로 다른 운영체제는 지원하지 않는다.
+- 버전은 0.1.3이다. Apple Silicon Mac 한 대에서만 돌려 봤다. Intel Mac은 확인하지 않았다. 저장 경로와 `orca` 찾기가 macOS의 앱 배치를 전제하므로 다른 운영체제는 지원하지 않는다.
 - 실제 실행은 여러분의 에이전트 사용량을 쓴다. 스크립트가 따로 정하지 않으면 `agent()` 호출마다 Orca에 설정한 에이전트와 모델로 워커가 뜬다.
 - 플러그인은 여러분의 OS 사용자 권한으로 trusted worker를 돌린다. 워크플로의 `exec()`는 여러분의 머신에서 명령을 실행하고 `fetch()`는 네트워크에 닿는다. 둘 다 테스트 실행에서도 실제로 돈다. 돌리기 전에 워크플로를 읽는다.
 - run 하나는 에이전트를 모두 합쳐 30개까지, 동시에 8개까지 띄운다.
@@ -188,7 +188,7 @@ bun run verify
 
 ## 라이선스
 
-MIT. [LICENSE](LICENSE)를 본다. `plugin/vendor/plain-agent-ui/`의 벤더 파일에는 따로 MIT 라이선스가 있다.
+MIT. [LICENSE](LICENSE)를 본다. [shadcn 컴포넌트](plugin/vendor/shadcn/LICENSE)와 [Lobe Icons](plugin/assets/LOBE-ICONS-LICENSE.txt)에는 각각 MIT 라이선스가 적용된다. 패널은 `@lobehub/icons-static-svg`에서 제공자 아이콘 세 개를 가져와 함께 배포한다.
 
 ## 문서
 

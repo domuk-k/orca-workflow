@@ -162,8 +162,8 @@ A run can contain inputs, the script, prompts, replies, results and a copy of th
 | `src/workflow/` | The engine: the script host, the Orca worker runner, the replay runner, the checker, the journal, and the run store |
 | `src/cli/main.ts` | The command line tool. The plugin's worker and each run's engine process use the same code |
 | `src/contracts/` | The request and reply shapes shared by the panel, the worker, and the engine |
-| `plugin/src/` | The panel and the plugin's worker |
-| `plugin/vendor/plain-agent-ui/` | UI components from Affika UI (MIT), copied unchanged |
+| `plugin/src/` | The React panel, its Orca theme styles, and the plugin's worker |
+| `plugin/vendor/shadcn/` | Button and text area components |
 | `scripts/` | Build, release, package check, document link check, and `dump-replies.ts` |
 | `tests/` | Tests. They use a fake `orca` and call no model |
 
@@ -179,7 +179,7 @@ This command runs the build, the type check, the linter, the document link check
 
 ## Status and limits
 
-- The version is 0.1.2. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
+- The version is 0.1.3. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
 - A live run spends your own agent quota. Each `agent()` call starts a worker on the agent and model you set in Orca, unless the script names one.
 - The plugin runs a trusted worker with your OS user permissions. A workflow's `exec()` runs commands on your machine, and `fetch()` reaches the network. Both also run for real in a test run. Read a workflow before you run it.
 - A run starts at most 30 agents in total and 8 at a time.
@@ -188,7 +188,7 @@ This command runs the build, the type check, the linter, the document link check
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The vendored files in `plugin/vendor/plain-agent-ui/` carry their own MIT license.
+MIT. See [LICENSE](LICENSE). The [shadcn components](plugin/vendor/shadcn/LICENSE) and [Lobe Icons](plugin/assets/LOBE-ICONS-LICENSE.txt) have separate MIT notices. The panel bundles three provider icons from `@lobehub/icons-static-svg`.
 
 ## Documents
 
