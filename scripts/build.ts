@@ -96,7 +96,7 @@ execFileSync(
 );
 for (const config of [
   // The worker and the CLI share their code. Splitting keeps the checker, which carries the
-  // TypeScript parser, in a chunk of its own that only a definition or a check loads.
+  // Babel parser, in a chunk of its own that only a definition or a check loads.
   {
     entrypoints: ["plugin/src/worker.ts", "src/cli/main.ts"],
     outdir: "plugin/dist",
@@ -136,7 +136,7 @@ for (const name of readdirSync("plugin/dist")) {
   if (scrubbed !== text) writeFileSync(file, scrubbed);
 }
 const listing = ["cover", "progress", "timeline", "result", "authoring"].map(
-  (name) => "listing/" + name + ".png",
+  (name) => "listing/" + name + ".webp",
 );
 mkdirSync("plugin/dist/listing", { recursive: true });
 for (const file of listing)
@@ -174,7 +174,9 @@ const notices = [
   "tailwindcss",
   "@base-ui/react",
   "@base-ui/utils",
+  "@babel/parser",
   "@babel/runtime",
+  "zod",
   "@floating-ui/react-dom",
   "@floating-ui/dom",
   "@floating-ui/core",
