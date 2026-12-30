@@ -1,8 +1,8 @@
 {
   "id": "workflow",
-  "name": "Orca Workflow",
-  "version": "0.1.0",
-  "description": "Run your workspace's workflows and follow their runs. The trusted worker runs with your OS user permissions.",
+  "name": "Flow",
+  "version": "0.1.1",
+  "description": "Run agents in parallel, track each step and resume interrupted workflows. Includes three examples. macOS only. Runs with your user permissions.",
   "license": "MIT",
   "repository": "https://github.com/domuk-k/orca-workflow",
   "engines": {
@@ -23,12 +23,34 @@
     "panels": [
       {
         "id": "review",
-        "title": "Orca Workflow",
+        "title": "Flow",
         "icon": "book",
         "entry": "dist/panel.html",
         "ui": "html"
       }
     ]
   },
-  "manifestVersion": 2
+  "manifestVersion": 2,
+  "cover": {
+    "path": "dist/listing/cover.png",
+    "alt": "Flow tracks two parallel reviews and the agent writing release notes."
+  },
+  "screenshots": [
+    {
+      "path": "dist/listing/progress.png",
+      "alt": "Progress shows the model, time and tokens for each step."
+    },
+    {
+      "path": "dist/listing/timeline.png",
+      "alt": "Timeline shows two parallel reviews followed by a writing step."
+    },
+    {
+      "path": "dist/listing/result.png",
+      "alt": "Result lists the exported file and previews release-notes.md."
+    },
+    {
+      "path": "dist/listing/authoring.png",
+      "alt": "The JavaScript example and its outline in Flow before execution."
+    }
+  ]
 }

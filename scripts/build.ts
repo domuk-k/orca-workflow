@@ -9,8 +9,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
+import { examples } from "../src/workflow/bundled-examples";
 import { verifyPluginPackage } from "./verify-package";
 
 execFileSync(
@@ -134,6 +135,20 @@ for (const name of readdirSync("plugin/dist")) {
     throw new Error(`${file} names the builder's home folder.`);
   if (scrubbed !== text) writeFileSync(file, scrubbed);
 }
+const listing = ["cover", "progress", "timeline", "result", "authoring"].map(
+  (name) => "listing/" + name + ".png",
+);
+mkdirSync("plugin/dist/listing", { recursive: true });
+for (const file of listing)
+  copyFileSync("plugin/assets/" + file, "plugin/dist/" + file);
+
+for (const { name } of examples) {
+  for (const file of [`workflows/${name}.js`, `tests/${name}.json`]) {
+    const dest = "plugin/dist/examples/" + file;
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync("examples/" + file, dest);
+  }
+}
 mkdirSync("plugin/dist/fonts", { recursive: true });
 for (const file of [
   "Geist-Variable.woff2",
@@ -183,6 +198,11 @@ const expectedDistFiles = [
   "SHADCN-SOURCE.json",
   "THIRD-PARTY-LICENSES.txt",
   "cli.mjs",
+  ...examples.flatMap(({ name }) => [
+    `examples/workflows/${name}.js`,
+    `examples/tests/${name}.json`,
+  ]),
+  ...listing,
   "fonts/GEIST-LICENSE.txt",
   "fonts/Geist-Variable.woff2",
   "fonts/font-provenance.json",
