@@ -21,14 +21,13 @@ export type RunDoor =
   | {
       kind: "confirm-live";
       calls: CallSite[];
-      agents: { count: number; more: boolean };
+      agents: { count: number; more: boolean } | null;
       changed: boolean;
     };
 
 /**
- * A test answers agents from recorded replies, so it asks only when the script's `exec` and
- * `fetch` calls would run for real and this revision was not approved. A live run spends model
- * usage every time, so it always asks.
+ * A test asks for approval when the checker finds commands or network access, or cannot
+ * parse the script to check them. A live run asks every time.
  */
 export function runDoor(
   definition: WorkflowDefinition,
@@ -36,6 +35,7 @@ export function runDoor(
   approved: string | undefined,
 ): RunDoor {
   const changed = approved !== undefined && approved !== definition.revision;
+  const parsed = !definition.findings.some((f) => f.rule === "parse");
   if (mode === "live") {
     const agents = definition.outline.phases
       .flatMap((phase) => phase.steps)
@@ -43,14 +43,19 @@ export function runDoor(
     return {
       kind: "confirm-live",
       calls: definition.blockers,
-      agents: {
-        count: agents.length,
-        more: agents.some((step) => step.repeated),
-      },
+      agents: !parsed
+        ? null
+        : {
+            count: agents.length,
+            more: agents.some((step) => step.repeated),
+          },
       changed,
     };
   }
-  if (definition.blockers.length === 0 || approved === definition.revision)
+  if (
+    (parsed && definition.blockers.length === 0) ||
+    approved === definition.revision
+  )
     return { kind: "start" };
   return { kind: "confirm-test", calls: definition.blockers, changed };
 }
@@ -67,7 +72,9 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
   if (door.kind === "confirm-test")
     return {
       note: note(
-        "Recorded replies replace agents. These calls run on your Mac. Approval also covers future tests of this script revision in this workspace.",
+        door.calls.length
+          ? "Recorded replies replace agents. These calls run on your Mac. Approval also covers future tests of this script revision in this workspace."
+          : "Flow could not parse the script. Commands and network requests can still run on your Mac. Check the source before approving tests of this revision.",
       ),
       request: {
         id: "test-run",
@@ -80,7 +87,7 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
         })),
       },
     };
-  const { count, more } = door.agents;
+  const { count, more } = door.agents ?? {};
   return {
     note: note(
       "Runs this workflow's script on this Mac. Each agent runs as an Orca worker with your access and uses model quota. Agents work in a new Orca workspace. The run's record and results are kept outside this workspace." +
@@ -98,7 +105,10 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
       details: [
         {
           label: "Agents",
-          value: `${count}${more ? " or more" : ""} agent ${count === 1 && !more ? "step" : "steps"}`,
+          value:
+            count === undefined
+              ? "Unknown (script could not be parsed)"
+              : `${count}${more ? " or more" : ""} agent ${count === 1 && !more ? "step" : "steps"}`,
         },
         { label: "Where", value: "A new Orca workspace for this run" },
         ...door.calls.map(({ call, line }) => ({

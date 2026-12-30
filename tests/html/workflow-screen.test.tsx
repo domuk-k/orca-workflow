@@ -1342,6 +1342,36 @@ const note = (view: { element: HTMLElement }) =>
   confirmation(view)?.querySelector('[slot="preview"]')?.textContent ?? "";
 const focused = () => document.activeElement?.textContent?.trim();
 
+test("an unparsed workflow asks before replay even with no detected calls", async () => {
+  const run = workflowRun({ mode: "replay", state: "passed" });
+  const w = worker(run, () => run, {
+    resumable: false,
+    blockers: [],
+    findings: [
+      {
+        rule: "parse",
+        severity: "error",
+        line: 1,
+        column: 1,
+        message: "Invalid syntax",
+        fix: "Check syntax",
+      },
+    ],
+  });
+  const view = await mount(w.services);
+  try {
+    await view.click("Run test");
+    expect(w.sent("start")).toHaveLength(0);
+    expect(note(view)).toContain("could not parse");
+    await press(confirmation(view), "deny");
+    await view.click("Run live");
+    expect(request(view)?.details[0]?.value).toContain("Unknown");
+    expect(w.sent("start")).toHaveLength(0);
+  } finally {
+    await view.close();
+  }
+});
+
 test("a test of a script with exec or fetch asks once, naming each call and its line", async () => {
   const run = workflowRun({ mode: "replay", state: "passed" });
   const w = worker(run, () => run, execScript);
