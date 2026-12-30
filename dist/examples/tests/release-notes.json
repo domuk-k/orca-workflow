@@ -1,0 +1,100 @@
+{
+  "workflow": "release-notes",
+  "cases": [
+    {
+      "name": "Exports, filter fix, and retention settings",
+      "args": {
+        "version": "2.4.0",
+        "changes": "- CSV exports can include a timezone column selected in the export form.\n- Fix duplicate results when clearing a saved filter.\n- New installs default to 30 days of export retention. Existing workspaces keep their setting. Review exportRetentionDays before enabling scheduled exports."
+      },
+      "replies": [
+        {
+          "label": "User-facing changes",
+          "prompt": "timezone column",
+          "reply": {
+            "points": [
+              "Users can choose to include a timezone column in CSV exports.",
+              "Clearing a saved filter stops returning duplicate results."
+            ]
+          }
+        },
+        {
+          "label": "Upgrade impact",
+          "prompt": "exportRetentionDays",
+          "reply": {
+            "points": [
+              "New installs default to 30 days of export retention. Existing workspaces keep their setting.",
+              "Review exportRetentionDays before enabling scheduled exports."
+            ]
+          }
+        },
+        {
+          "label": "Release notes",
+          "prompt": "Clearing a saved filter stops returning duplicate results.",
+          "reply": {
+            "summary": "CSV exports can include timezones and saved filters clear without duplicate results.",
+            "highlights": [
+              "Choose whether to include a timezone column when exporting a CSV."
+            ],
+            "fixes": ["Clearing a saved filter no longer duplicates results."],
+            "upgrade": [
+              "New installs retain exports for 30 days by default. Existing workspaces keep their setting.",
+              "Review `exportRetentionDays` before enabling scheduled exports."
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "files": {
+          "release-notes.md": [
+            "# Release notes for 2.4.0",
+            "## Highlights",
+            "- Choose whether to include a timezone column",
+            "## Fixes",
+            "- Clearing a saved filter no longer duplicates results.",
+            "## Upgrading",
+            "Existing workspaces keep their setting.",
+            "- Review `exportRetentionDays` before enabling scheduled exports."
+          ]
+        }
+      }
+    },
+    {
+      "name": "A focused patch release",
+      "args": {
+        "version": "2.4.1",
+        "changes": "Fix empty search results immediately after switching projects."
+      },
+      "replies": [
+        {
+          "label": "User-facing changes",
+          "reply": {
+            "points": [
+              "Search results load immediately after switching projects."
+            ]
+          }
+        },
+        { "label": "Upgrade impact", "reply": { "points": [] } },
+        {
+          "label": "Release notes",
+          "reply": {
+            "summary": "This patch fixes search after a project switch.",
+            "highlights": [],
+            "fixes": [
+              "Search results now appear immediately after switching projects."
+            ],
+            "upgrade": []
+          }
+        }
+      ],
+      "expect": {
+        "files": {
+          "release-notes.md": [
+            "# Release notes for 2.4.1\n\nThis patch fixes search after a project switch.\n\n## Fixes",
+            "- Search results now appear immediately after switching projects."
+          ]
+        }
+      }
+    }
+  ]
+}
