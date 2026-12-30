@@ -430,7 +430,35 @@ test("Date.now(), new Date() and Math.random() make the check fail", () => {
     });
 });
 
+test("a method parameter can use a former host name", () => {
+  const report = checkScript(
+    wrap(
+      "const f={run(workflow){return workflow(1)}}; class C{ run(budget){return budget.remaining()} } try {} catch (pipeline) {log(pipeline.message)}",
+    ),
+    "t.js",
+  );
+  expect(report.findings).toEqual([]);
+});
 describe("resume", () => {
+  test.each([
+    "with ({folder: '.'}) { log(folder); }",
+    "function label(s,s) {}",
+    "function odd(await) {return await;}",
+    "const y = new.target;",
+  ])("host syntax stays visible to the command check: %s", (body) => {
+    const report = checkScript(
+      wrap(body + "\nawait (exec)(['pwd']);\nawait fetch?.(args.url);"),
+      "t.js",
+    );
+    expect(report.resume).toEqual({
+      supported: false,
+      blockers: [
+        { line: 4, column: 7, call: "exec" },
+        { line: 5, column: 7, call: "fetch" },
+      ],
+    });
+  });
+
   test("reference-survey can be resumed", () => {
     expect(
       check("tests/workflow/fixtures/workflows/reference-survey.js").resume,

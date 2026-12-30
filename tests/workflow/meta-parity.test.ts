@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { checkScript } from "../../src/workflow/check-script";
 import { MetaRefused, readMeta } from "../../src/workflow/meta-literal";
 
-// The host reads `meta` with a small literal reader; the checker reads it from the TypeScript
-// syntax tree. Both must take the same files and see the same value.
+// The checker and the host must agree on both accepted values and refusals.
 const refused = "refused" as const;
 
 function byHost(source: string): unknown {

@@ -1,4 +1,6 @@
-import * as ts from "typescript";
+import { parse } from "@babel/parser";
+import type * as t from "@babel/types";
+import { MetaRefused, readMeta } from "./meta-literal";
 import { type AgentOptions, hostNames, type WorkflowMeta } from "./script-api";
 
 type Finding = {
@@ -177,88 +179,113 @@ const arrayMethods = new Set([
 ]);
 const promiseMethods = new Set(["then", "catch", "finally"]);
 
-type Helper = ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression;
-type Binding = { node: ts.Expression | undefined; env: Env };
+type Call = t.CallExpression | t.OptionalCallExpression;
+type Helper =
+  | t.FunctionDeclaration
+  | t.ArrowFunctionExpression
+  | t.FunctionExpression;
+type Binding = { node: t.Node | undefined; env: Env };
+
+function children(node: t.Node, visit: (child: t.Node) => void) {
+  const child = (value: unknown) => {
+    if (
+      value &&
+      typeof value === "object" &&
+      "type" in value &&
+      typeof value.type === "string"
+    )
+      visit(value as t.Node);
+  };
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value)) value.forEach(child);
+    else child(value);
+  }
+}
 type Env = Map<string, Binding>;
 type Frame = {
   env: Env;
   parallel: boolean;
   repeated: boolean;
-  site: ts.Node | undefined;
+  site: t.Node | undefined;
   stack: string[];
-  blockers?: Set<ts.CallExpression>;
+  blockers?: Set<Call>;
 };
 type Phase = Outline["phases"][number];
 
-const unwrap = (node: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
-const isFunction = (
-  node: ts.Node,
-): node is ts.ArrowFunction | ts.FunctionExpression =>
-  ts.isArrowFunction(node) || ts.isFunctionExpression(node);
-const isLoop = (node: ts.Node) =>
-  ts.isForStatement(node) ||
-  ts.isForOfStatement(node) ||
-  ts.isForInStatement(node) ||
-  ts.isWhileStatement(node) ||
-  ts.isDoStatement(node);
-const isAsync = (fn: Helper) =>
-  ts.getCombinedModifierFlags(fn) & ts.ModifierFlags.Async;
-const isDeclaration = (node: ts.Node) =>
-  ts.isVariableDeclaration(node) ||
-  ts.isBindingElement(node) ||
-  ts.isParameter(node) ||
-  ts.isFunctionDeclaration(node) ||
-  ts.isFunctionExpression(node) ||
-  ts.isClassDeclaration(node);
-const calleeName = (call: ts.CallExpression | ts.NewExpression) =>
-  ts.isIdentifier(call.expression) ? call.expression.text : undefined;
-const isMember = (node: ts.Expression, object: string, member: string) =>
-  ts.isPropertyAccessExpression(node) &&
-  ts.isIdentifier(node.expression) &&
-  node.expression.text === object &&
-  node.name.text === member;
-
-const propName = (prop: ts.ObjectLiteralElementLike) =>
-  prop.name && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name))
-    ? prop.name.text
+const unwrap = (node: t.Node): t.Node =>
+  node.type === "ParenthesizedExpression" ? unwrap(node.expression) : node;
+const isFunction = (node: t.Node) =>
+  node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+const isFunctionLike = (node: t.Node) =>
+  isFunction(node) ||
+  node.type === "FunctionDeclaration" ||
+  node.type === "ObjectMethod" ||
+  node.type === "ClassMethod" ||
+  node.type === "ClassPrivateMethod";
+const isCall = (node: t.Node) =>
+  node.type === "CallExpression" || node.type === "OptionalCallExpression";
+const isLoop = (node: t.Node) =>
+  node.type === "ForStatement" ||
+  node.type === "ForOfStatement" ||
+  node.type === "ForInStatement" ||
+  node.type === "WhileStatement" ||
+  node.type === "DoWhileStatement";
+const isMember = (node: t.Node) =>
+  node.type === "MemberExpression" || node.type === "OptionalMemberExpression";
+const memberName = (node: t.Node) =>
+  isMember(node) && !node.computed && node.property.type === "Identifier"
+    ? node.property.name
     : undefined;
-const prop = (object: ts.ObjectLiteralExpression | undefined, key: string) => {
-  const found = object?.properties.find((p) => propName(p) === key);
-  if (!found) return undefined;
-  if (ts.isPropertyAssignment(found)) return found.initializer;
-  if (ts.isShorthandPropertyAssignment(found)) return found.name;
-  return undefined;
+const calleeName = (call: Call | t.NewExpression) => {
+  const target = unwrap(call.callee);
+  return target.type === "Identifier" ? target.name : undefined;
 };
-const objectArg = (node: ts.Expression | undefined) =>
-  node && ts.isObjectLiteralExpression(unwrap(node))
-    ? (unwrap(node) as ts.ObjectLiteralExpression)
-    : undefined;
-
-const exits = (s: ts.Statement | undefined): boolean =>
+const propName = (p: t.ObjectExpression["properties"][number]) => {
+  if (p.type === "SpreadElement" || p.computed) return;
+  if (p.key.type === "Identifier") return p.key.name;
+  if (p.key.type === "StringLiteral") return p.key.value;
+};
+const prop = (object: t.ObjectExpression | undefined, key: string) => {
+  const found = object?.properties.find((p) => propName(p) === key);
+  return found?.type === "ObjectProperty" ? found.value : undefined;
+};
+const objectArg = (node: t.Node | undefined) => {
+  const value = node && unwrap(node);
+  return value?.type === "ObjectExpression" ? value : undefined;
+};
+const exits = (s: t.Statement | null | undefined): boolean =>
   !!s &&
-  (ts.isReturnStatement(s) ||
-    ts.isThrowStatement(s) ||
-    (ts.isBlock(s) && exits(s.statements.at(-1))) ||
-    (ts.isIfStatement(s) && exits(s.thenStatement) && exits(s.elseStatement)));
-
+  (s.type === "ReturnStatement" ||
+    s.type === "ThrowStatement" ||
+    (s.type === "BlockStatement" && exits(s.body.at(-1))) ||
+    (s.type === "IfStatement" && exits(s.consequent) && exits(s.alternate)));
+const bindingNames = (n: t.Node | null): string[] => {
+  if (!n) return [];
+  switch (n.type) {
+    case "Identifier":
+      return [n.name];
+    case "RestElement":
+      return bindingNames(n.argument);
+    case "AssignmentPattern":
+      return bindingNames(n.left);
+    case "ArrayPattern":
+      return n.elements.flatMap(bindingNames);
+    case "ObjectPattern":
+      return n.properties.flatMap((p) =>
+        bindingNames(p.type === "ObjectProperty" ? p.value : p),
+      );
+    default:
+      return [];
+  }
+};
 export function checkScript(source: string, fileName: string): CheckReport {
-  // Parsed as TypeScript so TS syntax is accepted; a top-level `return` is not a parse error.
-  const sf = ts.createSourceFile(
-    fileName,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
   const findings: Finding[] = [];
-  const at = (node: ts.Node) => {
-    const { line, character } = sf.getLineAndCharacterOfPosition(
-      node.getStart(sf),
-    );
-    return { line: line + 1, column: character + 1 };
-  };
-  const add = (rule: RuleId, node: ts.Node, message: string, fix: string) =>
+  const at = (node: t.Node) => ({
+    line: node.loc?.start.line ?? 1,
+    column: (node.loc?.start.column ?? 0) + 1,
+  });
+  const raw = (n: t.Node) => source.slice(n.start ?? 0, n.end ?? 0);
+  const add = (rule: RuleId, node: t.Node, message: string, fix: string) =>
     findings.push({
       severity: rules[rule][0],
       rule,
@@ -282,43 +309,72 @@ export function checkScript(source: string, fileName: string): CheckReport {
     },
   });
 
-  // `parseDiagnostics` is internal but holds exactly the syntax errors, without a Program.
-  const syntax = (sf as unknown as { parseDiagnostics: ts.Diagnostic[] })
-    .parseDiagnostics;
-  for (const d of syntax) {
-    const { line, character } = sf.getLineAndCharacterOfPosition(d.start ?? 0);
+  let sf: t.Program;
+  try {
+    sf = parse(source, {
+      sourceFilename: fileName,
+      sourceType: "script",
+      allowImportExportEverywhere: true,
+      allowAwaitOutsideFunction: true,
+      allowNewTargetOutsideFunction: true,
+      plugins: ["typescript"],
+      allowReturnOutsideFunction: true,
+      createParenthesizedExpressions: true,
+      attachComment: false,
+      createImportExpressions: true,
+    }).program;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const loc = (
+      error as SyntaxError & { loc?: { line: number; column: number } }
+    ).loc;
     findings.push({
       severity: "error",
       rule: "parse",
-      line: line + 1,
-      column: character + 1,
-      message: `${ts.flattenDiagnosticMessageText(d.messageText, " ").replace(/\.?$/, ".")}`,
+      line: loc?.line ?? 1,
+      column: (loc?.column ?? 0) + 1,
+      message: error.message.replace(/ \(\d+:\d+\)$/, "."),
       fix: "Correct the syntax at this position.",
     });
+    return report(null, [], []);
   }
-  if (findings.length) return report(null, [], []);
-
+  const parents = new WeakMap<t.Node, t.Node>();
+  const parent = (n: t.Node) => parents.get(n) ?? sf;
   const helpers = new Map<string, Helper>();
   const declared = new Set<string>();
-  const refs = new Map<string, ts.Identifier[]>();
-  const prewalk = (node: ts.Node): void => {
-    if (ts.isFunctionDeclaration(node) && node.name && node.body)
-      helpers.set(node.name.text, node);
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      isFunction(node.initializer)
-    )
-      helpers.set(node.name.text, node.initializer);
-    if (ts.isIdentifier(node)) {
-      const p = node.parent;
-      const isName =
-        "name" in p && p.name === node && !ts.isShorthandPropertyAssignment(p);
-      if (isName && isDeclaration(p)) declared.add(node.text);
-      if (!isName) refs.set(node.text, [...(refs.get(node.text) ?? []), node]);
+  const refs = new Map<string, t.Identifier[]>();
+  const prewalk = (node: t.Node): void => {
+    if (node.type === "FunctionDeclaration" && node.id)
+      helpers.set(node.id.name, node);
+    if (node.type === "VariableDeclarator") {
+      for (const name of bindingNames(node.id)) declared.add(name);
+      if (node.id.type === "Identifier" && node.init && isFunction(node.init))
+        helpers.set(node.id.name, node.init);
     }
-    ts.forEachChild(node, prewalk);
+    if (node.type === "CatchClause" && node.param)
+      for (const name of bindingNames(node.param)) declared.add(name);
+    if (isFunctionLike(node)) {
+      if ("id" in node && node.id) declared.add(node.id.name);
+      for (const param of node.params)
+        for (const name of bindingNames(param)) declared.add(name);
+    }
+    if (node.type === "ClassDeclaration" && node.id) declared.add(node.id.name);
+    if (node.type === "Identifier") {
+      const p = parent(node);
+      if (
+        !(isMember(p) && p.property === node && !p.computed) &&
+        !("key" in p && p.key === node) &&
+        !("id" in p && p.id === node)
+      ) {
+        const list = refs.get(node.name) ?? [];
+        list.push(node);
+        refs.set(node.name, list);
+      }
+    }
+    children(node, (child) => {
+      parents.set(child, node);
+      prewalk(child);
+    });
   };
   prewalk(sf);
 
@@ -326,10 +382,9 @@ export function checkScript(source: string, fileName: string): CheckReport {
   const working = new Set<string>(workStarters);
   const callsWork = (fn: Helper): boolean => {
     let found = false;
-    const look = (n: ts.Node): void => {
-      if (ts.isCallExpression(n) && working.has(calleeName(n) ?? ""))
-        found = true;
-      if (!found) ts.forEachChild(n, look);
+    const look = (n: t.Node): void => {
+      if (isCall(n) && working.has(calleeName(n) ?? "")) found = true;
+      if (!found) children(n, look);
     };
     if (fn.body) look(fn.body);
     return found;
@@ -337,43 +392,42 @@ export function checkScript(source: string, fileName: string): CheckReport {
   for (let changed = true; changed; ) {
     changed = false;
     for (const [name, fn] of helpers) {
-      if (!working.has(name) && (isAsync(fn) || callsWork(fn))) {
+      if (!working.has(name) && (fn.async || callsWork(fn))) {
         working.add(name);
         changed = true;
       }
     }
   }
-  const startsWork = (node: ts.Expression) => {
+  const startsWork = (node: t.Node) => {
     const n = unwrap(node);
-    const name = ts.isCallExpression(n) ? calleeName(n) : undefined;
+    const name = isCall(n) ? calleeName(n) : undefined;
     return name !== undefined && working.has(name) && !declaredHost(name);
   };
   const declaredHost = (name: string) =>
     workStarters.has(name) && helpers.has(name);
-  const refsOf = (name: string, within: ts.Node) =>
+  const refsOf = (name: string, within: t.Node) =>
     (refs.get(name) ?? []).filter(
-      (r) => r.pos >= within.pos && r.end <= within.end,
+      (r) =>
+        (r.start ?? 0) >= (within.start ?? 0) &&
+        (r.end ?? 0) <= (within.end ?? 0),
     );
 
   // --- meta ---
   let meta: WorkflowMeta | null = null;
-  const first = sf.statements[0];
-  const [onlyDecl, ...otherDecls] =
-    first && ts.isVariableStatement(first)
-      ? first.declarationList.declarations
-      : [];
-  const metaDecl =
-    first &&
-    ts.isVariableStatement(first) &&
-    first.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
-    first.declarationList.flags & ts.NodeFlags.Const &&
-    otherDecls.length === 0 &&
-    onlyDecl &&
-    ts.isIdentifier(onlyDecl.name) &&
-    onlyDecl.name.text === "meta"
-      ? onlyDecl
+  const first = sf.directives[0] ?? sf.body[0];
+  const declaration =
+    first?.type === "ExportNamedDeclaration" ? first.declaration : undefined;
+  const only =
+    declaration?.type === "VariableDeclaration" &&
+    declaration.kind === "const" &&
+    declaration.declarations.length === 1
+      ? declaration.declarations[0]
       : undefined;
-  if (!metaDecl?.initializer) {
+  const metaDecl =
+    only?.id.type === "Identifier" && only.id.name === "meta"
+      ? only
+      : undefined;
+  if (!metaDecl?.init) {
     add(
       "meta-first",
       first ?? sf,
@@ -381,53 +435,26 @@ export function checkScript(source: string, fileName: string): CheckReport {
       'Start the file with `export const meta = { name: "…", description: "…" };`.',
     );
   } else {
-    const bad = Symbol();
-    const literal = (n: ts.Expression): unknown => {
-      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))
-        return n.text;
-      if (ts.isNumericLiteral(n)) return Number(n.text);
-      if (
-        ts.isPrefixUnaryExpression(n) &&
-        n.operator === ts.SyntaxKind.MinusToken &&
-        ts.isNumericLiteral(n.operand)
-      )
-        return -Number(n.operand.text);
-      if (n.kind === ts.SyntaxKind.TrueKeyword) return true;
-      if (n.kind === ts.SyntaxKind.FalseKeyword) return false;
-      if (n.kind === ts.SyntaxKind.NullKeyword) return null;
-      if (ts.isArrayLiteralExpression(n)) {
-        const items = n.elements.map(literal);
-        return items.includes(bad) ? bad : items;
-      }
-      if (ts.isObjectLiteralExpression(n)) {
-        const entries = n.properties.map((p) => {
-          const key =
-            p.name && ts.isNumericLiteral(p.name) ? p.name.text : propName(p);
-          if (ts.isPropertyAssignment(p) && key !== undefined)
-            return [key, literal(p.initializer)] as const;
-          notLiteral(p);
-          return [key, bad] as const;
-        });
-        return entries.some(([, v]) => v === bad)
-          ? bad
-          : Object.fromEntries(entries);
-      }
-      notLiteral(n);
-      return bad;
-    };
-    const notLiteral = (node: ts.Node) =>
+    let value: unknown;
+    try {
+      value = readMeta(source).meta;
+    } catch (error) {
+      if (!(error instanceof MetaRefused)) throw error;
+      const start = at(metaDecl.init);
+      findings.push({
+        rule: "meta-literal",
+        severity: "error",
+        line: error.line ?? start.line,
+        column: error.column ?? start.column,
+        message: rules["meta-literal"][1],
+        fix: "Write the value out as a string, number, boolean, null, array or object literal.",
+      });
+    }
+    const object = objectArg(metaDecl.init);
+    if (value !== undefined && !isRecord(value)) {
       add(
         "meta-literal",
-        node,
-        `\`${node.getText(sf).slice(0, 40)}\` in \`meta\` is not a plain literal, and the host reads \`meta\` without running the script.`,
-        "Write the value out as a string, number, boolean, null, array or object literal.",
-      );
-    const value = literal(metaDecl.initializer);
-    const object = objectArg(metaDecl.initializer);
-    if (value !== bad && !isRecord(value)) {
-      add(
-        "meta-literal",
-        metaDecl.initializer,
+        metaDecl.init,
         "`meta` is not an object literal.",
         'Write `export const meta = { name: "…" };`.',
       );
@@ -454,260 +481,210 @@ export function checkScript(source: string, fileName: string): CheckReport {
   }
 
   // --- rules ---
-  const isValueUse = (node: ts.Expression): boolean => {
-    let n: ts.Node = node;
-    while (ts.isParenthesizedExpression(n.parent)) n = n.parent;
-    const p = n.parent;
-    if (
-      (ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) &&
-      p.expression === n
-    )
-      return !(
-        ts.isPropertyAccessExpression(p) && promiseMethods.has(p.name.text)
-      );
-    if (ts.isBinaryExpression(p))
-      return (
-        p.operatorToken.kind !== ts.SyntaxKind.CommaToken &&
-        !(p.operatorToken.kind === ts.SyntaxKind.EqualsToken && p.left === n)
-      );
+
+  const isValueUse = (node: t.Node): boolean => {
+    let n = node;
+    while (parent(n).type === "ParenthesizedExpression") n = parent(n);
+    const p = parent(n);
+    if (isMember(p) && p.object === n)
+      return !promiseMethods.has(memberName(p) ?? "");
+    if (p.type === "AssignmentExpression")
+      return !(p.operator === "=" && p.left === n);
     return (
-      ts.isTemplateSpan(p) ||
-      ts.isSpreadElement(p) ||
-      ts.isSpreadAssignment(p) ||
-      ts.isPropertyAssignment(p) ||
-      ts.isShorthandPropertyAssignment(p)
+      p.type === "LogicalExpression" ||
+      p.type === "BinaryExpression" ||
+      p.type === "TemplateLiteral" ||
+      p.type === "SpreadElement" ||
+      p.type === "ObjectProperty"
     );
   };
-  // The node a call's value lands in: past an `await`, and the declaration it initializes.
-  const resultOf = (call: ts.CallExpression) => {
-    let n: ts.Node = call;
+  const resultOf = (call: Call) => {
+    let n: t.Node = call;
     while (
-      ts.isParenthesizedExpression(n.parent) ||
-      ts.isAwaitExpression(n.parent)
+      parent(n).type === "ParenthesizedExpression" ||
+      parent(n).type === "AwaitExpression"
     )
-      n = n.parent;
-    const decl = ts.isVariableDeclaration(n.parent) ? n.parent : undefined;
-    return { node: n as ts.Expression, decl };
+      n = parent(n);
+    const decl = parent(n);
+    return {
+      node: n,
+      decl: decl.type === "VariableDeclarator" ? decl : undefined,
+    };
   };
-  const readsProperty = (node: ts.Node, optionalOk: boolean) => {
-    const p = node.parent;
-    return (
-      (ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) &&
-      p.expression === node &&
-      !(optionalOk && p.questionDotToken)
-    );
+  const readsProperty = (n: t.Node, optionalOk: boolean) => {
+    const p = parent(n);
+    return isMember(p) && p.object === n && !(optionalOk && p.optional);
   };
   // Known limit: guards are matched by expression text, not data flow, so a guard on `rs[i]` still
   // counts after `i` changes. That is enough for the guards scripts write; a real data-flow analysis
   // would lift it.
-  const same = (a: ts.Expression, b: ts.Expression) =>
-    unwrap(a).getText(sf).replace(/\s+/g, "") ===
-    unwrap(b).getText(sf).replace(/\s+/g, "");
-  const nullish = (e: ts.Expression) =>
-    e.kind === ts.SyntaxKind.NullKeyword ||
-    (ts.isIdentifier(e) && e.text === "undefined");
-  // Whether `cond` evaluating to `when` means `x` is not null.
-  const rulesOut = (
-    cond: ts.Expression,
-    x: ts.Expression,
-    when: boolean,
-  ): boolean => {
+  const same = (a: t.Node, b: t.Node) =>
+    raw(unwrap(a)).replace(/\s+/g, "") === raw(unwrap(b)).replace(/\s+/g, "");
+
+  const nullish = (e: t.Node) =>
+    e.type === "NullLiteral" ||
+    (e.type === "Identifier" && e.name === "undefined");
+  const rulesOut = (cond: t.Node, x: t.Node, when: boolean): boolean => {
     const c = unwrap(cond);
     if (same(c, x)) return when;
-    if (
-      ts.isPrefixUnaryExpression(c) &&
-      c.operator === ts.SyntaxKind.ExclamationToken
-    )
-      return rulesOut(c.operand, x, !when);
-    if (!ts.isBinaryExpression(c)) return false;
-    const op = c.operatorToken.kind;
-    if (
-      op === ts.SyntaxKind.AmpersandAmpersandToken ||
-      op === ts.SyntaxKind.BarBarToken
-    ) {
-      const left = rulesOut(c.left, x, when);
-      const right = rulesOut(c.right, x, when);
-      return (op === ts.SyntaxKind.AmpersandAmpersandToken) === when
-        ? left || right
-        : left && right;
+    if (c.type === "UnaryExpression" && c.operator === "!")
+      return rulesOut(c.argument, x, !when);
+    if (c.type === "LogicalExpression" && c.operator !== "??") {
+      const left = rulesOut(c.left, x, when),
+        right = rulesOut(c.right, x, when);
+      return (c.operator === "&&") === when ? left || right : left && right;
     }
+    if (c.type !== "BinaryExpression") return false;
     const side = nullish(c.right) ? c.left : nullish(c.left) ? c.right : null;
     if (!side || !same(side, x)) return false;
     const literal = nullish(c.right) ? c.right : c.left;
-    // `x !== undefined` still lets the `null` a failed job leaves through.
-    const loose =
-      op === ts.SyntaxKind.EqualsEqualsToken ||
-      op === ts.SyntaxKind.ExclamationEqualsToken;
-    if (!loose && literal.kind !== ts.SyntaxKind.NullKeyword) return false;
-    if (
-      op === ts.SyntaxKind.ExclamationEqualsToken ||
-      op === ts.SyntaxKind.ExclamationEqualsEqualsToken
-    )
-      return when;
-    if (loose || op === ts.SyntaxKind.EqualsEqualsEqualsToken) return !when;
-    return false;
+    const op = c.operator;
+    if (op !== "==" && op !== "!=" && literal.type !== "NullLiteral")
+      return false;
+    if (op === "!=" || op === "!==") return when;
+    return (op === "==" || op === "===") && !when;
   };
-  const leaves = (s: ts.Statement | undefined): boolean =>
+  const leaves = (s: t.Statement | undefined): boolean =>
     !!s &&
-    (ts.isContinueStatement(s) ||
-      ts.isBreakStatement(s) ||
+    (s.type === "ContinueStatement" ||
+      s.type === "BreakStatement" ||
       exits(s) ||
-      (ts.isBlock(s) && leaves(s.statements.at(-1))));
-  // Whether an enclosing `if`, `?:`, `&&`/`||` or an earlier `if (!x) continue;` rules out null.
-  const guarded = (read: ts.Expression, within: ts.Node) => {
-    for (let n: ts.Node = read; n !== within && n.parent; n = n.parent) {
-      const p = n.parent;
+      (s.type === "BlockStatement" && leaves(s.body.at(-1))));
+  const guarded = (read: t.Node, within: t.Node) => {
+    for (let n = read; n !== within && n !== sf; n = parent(n)) {
+      const p = parent(n);
       if (
-        (ts.isIfStatement(p) &&
-          n !== p.expression &&
-          rulesOut(p.expression, read, n === p.thenStatement)) ||
-        (ts.isConditionalExpression(p) &&
-          n !== p.condition &&
-          rulesOut(p.condition, read, n === p.whenTrue)) ||
-        (ts.isBinaryExpression(p) &&
+        ((p.type === "IfStatement" || p.type === "ConditionalExpression") &&
+          n !== p.test &&
+          rulesOut(p.test, read, n === p.consequent)) ||
+        (p.type === "LogicalExpression" &&
           n === p.right &&
-          (p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
-            p.operatorToken.kind === ts.SyntaxKind.BarBarToken) &&
-          rulesOut(
-            p.left,
-            read,
-            p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken,
-          ))
+          p.operator !== "??" &&
+          rulesOut(p.left, read, p.operator === "&&"))
       )
         return true;
-      if (ts.isBlock(p) || ts.isSourceFile(p) || ts.isCaseClause(p)) {
-        const before = p.statements.slice(
-          0,
-          p.statements.indexOf(n as ts.Statement),
-        );
-        if (
-          before.some(
-            (s) =>
-              ts.isIfStatement(s) &&
-              !s.elseStatement &&
-              leaves(s.thenStatement) &&
-              rulesOut(s.expression, read, false),
-          )
+      const statements =
+        p.type === "BlockStatement" || p.type === "Program"
+          ? p.body
+          : p.type === "SwitchCase"
+            ? p.consequent
+            : undefined;
+      if (
+        statements?.some(
+          (s) =>
+            (s.end ?? 0) <= (n.start ?? 0) &&
+            s.type === "IfStatement" &&
+            !s.alternate &&
+            leaves(s.consequent) &&
+            rulesOut(s.test, read, false),
         )
-          return true;
-      }
+      )
+        return true;
     }
     return false;
   };
-  const readUnguarded = (read: ts.Expression, within: ts.Node) =>
+  const readUnguarded = (read: t.Node, within: t.Node) =>
     readsProperty(read, true) && !guarded(read, within);
-  const unguarded = (names: string[], within: ts.Node) =>
+  const unguarded = (names: string[], within: t.Node) =>
     names.some((name) =>
       refsOf(name, within).some((r) => readUnguarded(r, within)),
     );
-  const blockOf = (node: ts.Node) => {
-    let n = node.parent;
-    while (!ts.isBlock(n) && !ts.isSourceFile(n)) n = n.parent;
+
+  const blockOf = (node: t.Node) => {
+    let n = parent(node);
+    while (n.type !== "BlockStatement" && n.type !== "Program") n = parent(n);
     return n;
   };
-  const bindingNames = (name: ts.BindingName): string[] =>
-    ts.isIdentifier(name)
-      ? [name.text]
-      : name.elements.flatMap((e) =>
-          ts.isBindingElement(e) ? bindingNames(e.name) : [],
-        );
-  const itemsUnguarded = (call: ts.CallExpression) => {
+  const itemsUnguarded = (call: Call) => {
     const { decl } = resultOf(call);
     if (!decl) return false;
-    if (!ts.isIdentifier(decl.name))
-      return unguarded(bindingNames(decl.name), sf);
-    return refsOf(decl.name.text, sf).some((r) => {
-      const p = r.parent;
-      if (ts.isElementAccessExpression(p) && p.expression === r) {
-        const bound = p.parent;
+    if (decl.id.type !== "Identifier")
+      return unguarded(bindingNames(decl.id), sf);
+    return refsOf(decl.id.name, sf).some((r) => {
+      const p = parent(r),
+        bound = parent(p);
+      if (isMember(p) && p.computed && p.object === r) {
         if (
-          ts.isVariableDeclaration(bound) &&
-          bound.initializer === p &&
-          ts.isIdentifier(bound.name)
+          bound.type === "VariableDeclarator" &&
+          bound.init === p &&
+          bound.id.type === "Identifier"
         )
-          return unguarded([bound.name.text], blockOf(bound));
+          return unguarded([bound.id.name], blockOf(bound));
         return readUnguarded(p, sf);
       }
-      if (ts.isForOfStatement(p) && p.expression === r) {
-        const init = p.initializer;
+      if (p.type === "ForOfStatement" && p.right === r) {
         return (
-          ts.isVariableDeclarationList(init) &&
-          init.declarations.some((d) =>
-            unguarded(bindingNames(d.name), p.statement),
-          )
+          p.left.type === "VariableDeclaration" &&
+          p.left.declarations.some((d) => unguarded(bindingNames(d.id), p.body))
         );
       }
-      if (
-        !ts.isPropertyAccessExpression(p) ||
-        !arrayMethods.has(p.name.text) ||
-        !ts.isCallExpression(p.parent)
-      )
-        return false;
-      const callback = p.parent.arguments[0];
-      const param =
-        callback &&
-        isFunction(callback) &&
-        callback.parameters[p.name.text === "reduce" ? 1 : 0];
-      return !!param && unguarded(bindingNames(param.name), callback.body);
+      const method = memberName(p);
+      if (!method || !arrayMethods.has(method) || !isCall(bound)) return false;
+      const cb = bound.arguments[0];
+      if (!cb || !isFunction(cb)) return false;
+      const param = cb.params[method === "reduce" ? 1 : 0];
+      return !!param && unguarded(bindingNames(param), cb.body);
     });
   };
-  // A text reply may use string members (`trim`, `length`); any other property needs an object.
-  const readsField = (node: ts.Node) =>
-    ts.isPropertyAccessExpression(node.parent) &&
-    node.parent.expression === node &&
-    !(node.parent.name.text in String.prototype);
-  const replyRead = (call: ts.CallExpression) => {
+  const readsField = (n: t.Node) => {
+    const p = parent(n),
+      key = memberName(p);
+    return (
+      key !== undefined &&
+      isMember(p) &&
+      p.object === n &&
+      !(key in String.prototype)
+    );
+  };
+  const replyRead = (call: Call) => {
     const { node, decl } = resultOf(call);
     if (readsField(node)) return true;
     if (!decl) return false;
-    if (!ts.isIdentifier(decl.name)) return true;
-    return refsOf(decl.name.text, sf).some(readsField);
+    return (
+      decl.id.type !== "Identifier" || refsOf(decl.id.name, sf).some(readsField)
+    );
   };
-  const notAFunction = (node: ts.Expression) => {
+  const notAFunction = (node: t.Node) => {
     const n = unwrap(node);
     return (
-      ts.isAwaitExpression(n) ||
-      ts.isLiteralExpression(n) ||
-      ts.isTemplateExpression(n) ||
-      ts.isObjectLiteralExpression(n) ||
-      ts.isArrayLiteralExpression(n) ||
-      n.kind === ts.SyntaxKind.NullKeyword ||
+      n.type === "AwaitExpression" ||
+      n.type.endsWith("Literal") ||
+      n.type === "ObjectExpression" ||
+      n.type === "ArrayExpression" ||
       startsWork(n)
     );
   };
-  const returnsOf = (body: ts.Node): ts.Expression[] => {
-    const found: ts.Expression[] = [];
-    const visit = (n: ts.Node): void => {
-      if (ts.isReturnStatement(n) && n.expression) found.push(n.expression);
-      if (!ts.isFunctionLike(n)) ts.forEachChild(n, visit);
+  const returnsOf = (body: t.Node) => {
+    const found: t.Node[] = [];
+    const visit = (n: t.Node): void => {
+      if (n.type === "ReturnStatement" && n.argument) found.push(n.argument);
+      if (!isFunctionLike(n)) children(n, visit);
     };
-    ts.forEachChild(body, visit);
+    children(body, visit);
     return found;
   };
   const jobFix =
     "Wrap each job in a function, as in `parallel(items.map((item) => () => agent(…)))`.";
-  const checkJobs = (jobs: ts.Expression) => {
+  const checkJobs = (jobs: t.Node) => {
     const n = unwrap(jobs);
-    if (ts.isArrayLiteralExpression(n)) {
+    if (n.type === "ArrayExpression") {
       for (const e of n.elements)
-        if (!ts.isSpreadElement(e) && notAFunction(e))
+        if (e && e.type !== "SpreadElement" && notAFunction(e))
           add(
             "parallel-job",
             e,
-            `\`${e.getText(sf).slice(0, 40)}\` is not a function, so it starts before \`parallel()\` can run the jobs side by side or catch their failures.`,
+            `\`${raw(e).slice(0, 40)}\` is not a function, so it starts before \`parallel()\` can run the jobs side by side or catch their failures.`,
             jobFix,
           );
       return;
     }
-    if (
-      ts.isCallExpression(n) &&
-      ts.isPropertyAccessExpression(n.expression) &&
-      ["map", "flatMap"].includes(n.expression.name.text)
-    ) {
+
+    if (isCall(n) && ["map", "flatMap"].includes(memberName(n.callee) ?? "")) {
       const cb = n.arguments[0];
       if (!cb || !isFunction(cb)) return;
-      const bodies = ts.isBlock(cb.body) ? returnsOf(cb.body) : [cb.body];
-      const bad = isAsync(cb) ? [cb] : bodies.filter(notAFunction);
+      const bodies =
+        cb.body.type === "BlockStatement" ? returnsOf(cb.body) : [cb.body];
+      const bad = cb.async ? [cb] : bodies.filter(notAFunction);
       for (const b of bad)
         add(
           "parallel-job",
@@ -718,30 +695,40 @@ export function checkScript(source: string, fileName: string): CheckReport {
     }
   };
 
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node))
+  const visit = (node: t.Node): void => {
+    if (node.type === "ImportExpression")
+      add(
+        "module-load",
+        node,
+        "`import()` loads a module, and a workflow runs with only the host's names in scope.",
+        "Remove it and put what the module did into this file, or into an `exec()` command.",
+      );
+    if (
+      node.type === "ImportDeclaration" ||
+      node.type === "TSImportEqualsDeclaration"
+    )
       add(
         "module-load",
         node,
         "The script imports a module, and a workflow runs with only the host's names in scope.",
         `Remove the import and use the host's names (${hostNames.join(", ")}) or plain JavaScript.`,
       );
+
+    const p = parent(node);
     if (
-      ts.isIdentifier(node) &&
-      node.text in retired &&
-      !declared.has(node.text) &&
-      (ts.isCallExpression(node.parent) ||
-        ts.isPropertyAccessExpression(node.parent)) &&
-      node.parent.expression === node
+      node.type === "Identifier" &&
+      node.name in retired &&
+      !declared.has(node.name) &&
+      ((isCall(p) && p.callee === node) || (isMember(p) && p.object === node))
     )
       add(
         "retired-host-name",
         node,
-        `\`${node.text}\` came from the old host and this host does not provide it, so the run fails here.`,
-        `Instead, ${retired[node.text]}.`,
+        `\`${node.name}\` came from the old host and this host does not provide it, so the run fails here.`,
+        `Instead, ${retired[node.name]}.`,
       );
     if (
-      ts.isNewExpression(node) &&
+      node.type === "NewExpression" &&
       calleeName(node) === "Date" &&
       !node.arguments?.length
     )
@@ -751,32 +738,35 @@ export function checkScript(source: string, fileName: string): CheckReport {
         "`new Date()` reads the clock, so a resumed run, which runs the script again, would not make the same calls.",
         "Pass the time in through `args` and use `new Date(args.…)`, so a resumed run gets the same value.",
       );
-    if (ts.isCallExpression(node)) visitCall(node);
-    ts.forEachChild(node, visit);
+    if (isCall(node)) visitCall(node);
+    children(node, visit);
   };
 
-  const visitCall = (call: ts.CallExpression) => {
-    const callee = call.expression;
+  const visitCall = (call: Call) => {
+    const callee = call.callee;
     const name = calleeName(call);
     const [first, second] = call.arguments;
     if (
-      callee.kind === ts.SyntaxKind.ImportKeyword ||
       (name === "require" && !declared.has("require")) ||
-      (ts.isPropertyAccessExpression(callee) &&
-        callee.name.text === "createRequire") ||
+      memberName(callee) === "createRequire" ||
       name === "createRequire"
     )
       add(
         "module-load",
         call,
-        `\`${callee.getText(sf)}()\` loads a module, and a workflow runs with only the host's names in scope.`,
+        `\`${raw(callee)}()\` loads a module, and a workflow runs with only the host's names in scope.`,
         `Remove it and put what the module did into this file, or into an \`exec()\` command.`,
       );
     for (const [object, member] of [
       ["Date", "now"],
       ["Math", "random"],
     ] as const)
-      if (isMember(callee, object, member))
+      if (
+        isMember(callee) &&
+        callee.object.type === "Identifier" &&
+        callee.object.name === object &&
+        memberName(callee) === member
+      )
         add(
           "nondeterminism",
           call,
@@ -787,13 +777,13 @@ export function checkScript(source: string, fileName: string): CheckReport {
         );
     if (!name || declaredHost(name)) return;
 
-    if (working.has(name) && !ts.isAwaitExpression(resultOf(call).node)) {
+    if (working.has(name) && resultOf(call).node.type !== "AwaitExpression") {
       const { decl } = resultOf(call);
       const used =
         isValueUse(call) ||
         (decl &&
-          (!ts.isIdentifier(decl.name) ||
-            refsOf(decl.name.text, sf).some(isValueUse)));
+          (decl.id.type !== "Identifier" ||
+            refsOf(decl.id.name, sf).some(isValueUse)));
       if (used)
         add(
           "missing-await",
@@ -806,16 +796,13 @@ export function checkScript(source: string, fileName: string): CheckReport {
       const prompt = first && unwrap(first);
       if (
         !prompt ||
-        ts.isNumericLiteral(prompt) ||
-        ts.isObjectLiteralExpression(prompt) ||
-        ts.isArrayLiteralExpression(prompt) ||
+        prompt.type === "NumericLiteral" ||
+        prompt.type === "ObjectExpression" ||
+        prompt.type === "ArrayExpression" ||
         isFunction(prompt) ||
-        [
-          ts.SyntaxKind.TrueKeyword,
-          ts.SyntaxKind.FalseKeyword,
-          ts.SyntaxKind.NullKeyword,
-        ].includes(prompt.kind) ||
-        (ts.isIdentifier(prompt) && prompt.text === "undefined")
+        prompt.type === "BooleanLiteral" ||
+        prompt.type === "NullLiteral" ||
+        (prompt.type === "Identifier" && prompt.name === "undefined")
       )
         add(
           "agent-prompt",
@@ -827,7 +814,9 @@ export function checkScript(source: string, fileName: string): CheckReport {
         );
       const options = objectArg(second);
       const literalOptions =
-        !second || (options && !options.properties.some(ts.isSpreadAssignment));
+        !second ||
+        (options &&
+          !options.properties.some((p) => p.type === "SpreadElement"));
       if (first && literalOptions) {
         if (!prop(options, "label"))
           add(
@@ -853,7 +842,8 @@ export function checkScript(source: string, fileName: string): CheckReport {
     if (name === "parallel" && first) {
       checkJobs(first);
       const minOk = prop(objectArg(second), "minOk");
-      const all = minOk && ts.isStringLiteral(minOk) && minOk.text === "all";
+      const all =
+        minOk && minOk.type === "StringLiteral" && minOk.value === "all";
       if (!all && itemsUnguarded(call))
         add(
           "parallel-null",
@@ -862,10 +852,11 @@ export function checkScript(source: string, fileName: string): CheckReport {
           'Pass `{ minOk: "all" }`, or check each result before reading it, as in `if (!r) continue;`, `r ? r.x : …` or `r?.x`.',
         );
     }
-    if (name === "exec" && first && ts.isTemplateExpression(unwrap(first)))
+    const command = name === "exec" && first ? unwrap(first) : undefined;
+    if (command?.type === "TemplateLiteral" && command.expressions.length > 0)
       add(
         "exec-shell-template",
-        first,
+        command,
         "This shell string is built from values, so a space or quote in a value changes the command.",
         'Pass the command as an array, as in `exec(["ls", dir])`.',
       );
@@ -888,49 +879,50 @@ export function checkScript(source: string, fileName: string): CheckReport {
   };
 
   // --- outline ---
-  const stepNodes = new WeakMap<OutlineStep, ts.Node>();
-  const resolve = (expr: ts.Expression | undefined, env: Env) => {
+  const stepNodes = new WeakMap<OutlineStep, t.Node>();
+  const resolve = (expr: t.Node | undefined, env: Env) => {
     let e = expr && unwrap(expr);
     let scope = env;
-    for (let b = e && ts.isIdentifier(e) ? scope.get(e.text) : undefined; b; ) {
+    for (
+      let b = e && e.type === "Identifier" ? scope.get(e.name) : undefined;
+      b;
+    ) {
       e = b.node && unwrap(b.node);
       scope = b.env;
-      b = e && ts.isIdentifier(e) ? scope.get(e.text) : undefined;
+      b = e && e.type === "Identifier" ? scope.get(e.name) : undefined;
     }
     return { expr: e, env: scope };
   };
-  const text = (expr: ts.Expression, env: Env): string | null => {
-    if (
-      ts.isStringLiteral(expr) ||
-      ts.isNoSubstitutionTemplateLiteral(expr) ||
-      ts.isNumericLiteral(expr)
-    )
-      return expr.text;
-    if (!ts.isTemplateExpression(expr)) return null;
-    return expr.templateSpans.reduce((out, span) => {
-      const r = resolve(span.expression, env);
-      const value = r.expr && text(r.expr, r.env);
-      return `${out}${value ?? `\${${(r.expr ?? span.expression).getText(sf)}}`}${span.literal.text}`;
-    }, expr.head.text);
-  };
-  const isHelperDecl = (node: ts.Node) =>
-    ts.isFunctionDeclaration(node) ||
-    (ts.isVariableDeclaration(node) &&
-      !!node.initializer &&
-      isFunction(node.initializer));
 
-  const walk = (node: ts.Node, frame: Frame, phases: Phase[]): void => {
+  const text = (expr: t.Node, env: Env): string | null => {
+    if (expr.type === "StringLiteral" || expr.type === "NumericLiteral")
+      return String(expr.value);
+    if (expr.type !== "TemplateLiteral") return null;
+    let out = expr.quasis[0]?.value.cooked ?? "";
+    expr.expressions.forEach((part, i) => {
+      const r = resolve(part, env);
+      const value = r.expr && text(r.expr, r.env);
+      out += value ?? "${" + raw(r.expr ?? part) + "}";
+      out += expr.quasis[i + 1]?.value.cooked ?? "";
+    });
+    return out;
+  };
+  const isHelperDecl = (node: t.Node) =>
+    node.type === "FunctionDeclaration" ||
+    (node.type === "VariableDeclarator" &&
+      !!node.init &&
+      isFunction(node.init));
+
+  const walk = (node: t.Node, frame: Frame, phases: Phase[]): void => {
     if (isHelperDecl(node)) return;
     const f = isLoop(node) ? { ...frame, repeated: true } : frame;
-    if (ts.isCallExpression(node)) return flowCall(node, f, phases);
-    ts.forEachChild(node, (child) => walk(child, f, phases));
+    if (isCall(node)) return flowCall(node, f, phases);
+    children(node, (child) => walk(child, f, phases));
   };
-  const flowCall = (call: ts.CallExpression, f: Frame, phases: Phase[]) => {
-    walk(call.expression, f, phases);
+  const flowCall = (call: Call, f: Frame, phases: Phase[]) => {
+    walk(call.callee, f, phases);
     const name = calleeName(call);
-    const method =
-      ts.isPropertyAccessExpression(call.expression) &&
-      arrayMethods.has(call.expression.name.text);
+    const method = arrayMethods.has(memberName(call.callee) ?? "");
     for (const arg of call.arguments)
       walk(
         arg,
@@ -947,7 +939,7 @@ export function checkScript(source: string, fileName: string): CheckReport {
     if (name === "phase") {
       const r = resolve(call.arguments[0], f.env);
       phases.push({
-        title: (r.expr && (text(r.expr, r.env) ?? r.expr.getText(sf))) ?? "",
+        title: (r.expr && (text(r.expr, r.env) ?? raw(r.expr))) ?? "",
         line: at(call).line,
         steps: [],
       });
@@ -968,7 +960,8 @@ export function checkScript(source: string, fileName: string): CheckReport {
         parallel: f.parallel,
         repeated: f.repeated,
         hasSchema:
-          !!schema && !(ts.isIdentifier(schema) && schema.text === "undefined"),
+          !!schema &&
+          !(schema.type === "Identifier" && schema.name === "undefined"),
       };
       stepNodes.set(step, origin);
       let current = phases.at(-1);
@@ -981,10 +974,13 @@ export function checkScript(source: string, fileName: string): CheckReport {
       const helper = helpers.get(name);
       if (!helper?.body || f.stack.includes(name)) return;
       const env: Env = new Map();
-      helper.parameters.forEach((param, i) => {
-        if (ts.isIdentifier(param.name))
-          env.set(param.name.text, {
-            node: call.arguments[i] ?? param.initializer,
+      helper.params.forEach((param, i) => {
+        const id = param.type === "AssignmentPattern" ? param.left : param;
+        if (id.type === "Identifier")
+          env.set(id.name, {
+            node:
+              call.arguments[i] ??
+              (param.type === "AssignmentPattern" ? param.right : undefined),
             env: call.arguments[i] ? f.env : env,
           });
       });
@@ -1002,7 +998,7 @@ export function checkScript(source: string, fileName: string): CheckReport {
     site: undefined,
     stack: [],
   };
-  const stepsOf = (call: ts.CallExpression) => {
+  const stepsOf = (call: Call) => {
     const phases: Phase[] = [];
     flowCall(call, emptyFrame, phases);
     return phases.flatMap((p) => p.steps);
@@ -1010,17 +1006,17 @@ export function checkScript(source: string, fileName: string): CheckReport {
 
   visit(sf);
 
-  if (!exits(sf.statements.at(-1)))
+  if (!exits(sf.body.at(-1)))
     add(
       "no-return",
-      sf.statements.at(-1) ?? sf,
+      sf.body.at(-1) ?? sf,
       "The top level does not end with `return`, so the run has no result on this path.",
       "End the file with `return { … }` holding the run's result.",
     );
 
   const phases: Phase[] = [];
-  const blockers = new Set<ts.CallExpression>();
-  for (const s of sf.statements.slice(metaDecl ? 1 : 0))
+  const blockers = new Set<Call>();
+  for (const s of sf.body.slice(metaDecl ? 1 : 0))
     walk(s, { ...emptyFrame, blockers }, phases);
 
   const seen = new Map<string, OutlineStep>();

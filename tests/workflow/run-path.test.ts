@@ -41,14 +41,15 @@ test.each([
   "replay-runner.ts",
   "orca-runner.ts",
   "run-engine.ts",
-])("the run path from %s does not load the TypeScript parser", (entry) => {
+])("the run path from %s does not load the script parser", (entry) => {
   const reached = packagesReached(join(workflow, entry));
   expect(reached.has("zod")).toBe(true);
   expect(reached.has("typescript")).toBe(false);
+  expect(reached.has("@babel/parser")).toBe(false);
 });
 
 test("the checker does load it, so the walk can see it", () => {
   expect(
-    packagesReached(join(workflow, "check-script.ts")).has("typescript"),
+    packagesReached(join(workflow, "check-script.ts")).has("@babel/parser"),
   ).toBe(true);
 });

@@ -3,6 +3,7 @@ export class MetaRefused extends Error {
   constructor(
     message: string,
     readonly line?: number,
+    readonly column?: number,
   ) {
     super(message);
   }
@@ -48,9 +49,11 @@ export function readMeta(source: string): { meta: unknown; exportAt: number } {
   };
   const refuse = (at: number): never => {
     const shown = source.slice(at).split(lineBreak)[0]?.slice(0, 60) ?? "";
+    const lines = source.slice(0, at).split(lineBreak);
     throw new MetaRefused(
       `meta must be a pure literal; \`${shown}\` is not`,
-      source.slice(0, at).split(lineBreak).length,
+      lines.length,
+      (lines.at(-1)?.length ?? 0) + 1,
     );
   };
   const expect = (char: string) => {
