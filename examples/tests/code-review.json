@@ -1,0 +1,88 @@
+{
+  "workflow": "code-review",
+  "cases": [
+    {
+      "name": "Zero quantity is priced as one",
+      "args": {
+        "diff": "diff --git a/src/pricing.js b/src/pricing.js\n--- a/src/pricing.js\n+++ b/src/pricing.js\n@@ -1,3 +1,3 @@\n export function subtotal(unitPrice, quantity) {\n-  return unitPrice * (quantity ?? 1);\n+  return unitPrice * (quantity || 1);\n }"
+      },
+      "replies": [
+        {
+          "label": "Behavior",
+          "prompt": "quantity || 1",
+          "reply": {
+            "observations": [
+              "At src/pricing.js:2, a quantity of zero is treated as one."
+            ]
+          }
+        },
+        {
+          "label": "Test coverage",
+          "prompt": "quantity || 1",
+          "reply": {
+            "observations": [
+              "Check subtotal(12, 0) equals 0 and subtotal(12, undefined) equals 12."
+            ]
+          }
+        },
+        {
+          "label": "Review",
+          "prompt": "subtotal(12, 0) equals 0",
+          "reply": {
+            "summary": "The diff changes the fallback used by the subtotal calculation.",
+            "findings": [
+              {
+                "severity": "High",
+                "location": "src/pricing.js:2",
+                "issue": "A quantity of zero now charges for one item.",
+                "fix": "Keep the nullish fallback so an explicit zero is preserved."
+              }
+            ],
+            "tests": [
+              "Check that subtotal(12, 0) returns 0.",
+              "Check that subtotal(12, undefined) returns 12."
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "files": {
+          "code-review.md": [
+            "# Code review",
+            "## Findings",
+            "High · src/pricing.js:2",
+            "A quantity of zero now charges for one item.",
+            "## Suggested tests",
+            "- Check that subtotal(12, 0) returns 0."
+          ]
+        }
+      }
+    },
+    {
+      "name": "A comment change has no regression",
+      "args": {
+        "diff": "diff --git a/src/pricing.js b/src/pricing.js\n--- a/src/pricing.js\n+++ b/src/pricing.js\n@@ -1,3 +1,3 @@\n-// Quantity usually defaults to one.\n+// Missing quantity defaults to one.\n export function subtotal(unitPrice, quantity) {\n   return unitPrice * (quantity ?? 1);"
+      },
+      "replies": [
+        { "label": "Behavior", "reply": { "observations": [] } },
+        { "label": "Test coverage", "reply": { "observations": [] } },
+        {
+          "label": "Review",
+          "reply": {
+            "summary": "The diff clarifies a comment about the default quantity.",
+            "findings": [],
+            "tests": []
+          }
+        }
+      ],
+      "expect": {
+        "files": {
+          "code-review.md": [
+            "No supported regressions found in the supplied diff.",
+            "No additional tests suggested for the supplied diff."
+          ]
+        }
+      }
+    }
+  ]
+}

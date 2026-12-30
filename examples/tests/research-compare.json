@@ -1,0 +1,83 @@
+{
+  "workflow": "research-compare",
+  "cases": [
+    {
+      "name": "Choose a CSV export design for a pilot",
+      "args": {
+        "question": "Which CSV export design should we pilot if support needs 250,000 rows and the page must respond within two seconds?",
+        "sources": [
+          "Direct download, trial report. At 50,000 rows the page responded in 1.4 seconds. At 250,000 rows the request timed out after 30 seconds.",
+          "Background export, trial report. At 250,000 rows the page confirmed the request in 0.6 seconds. The CSV was ready in 40 seconds. Each trial ran with one user."
+        ]
+      },
+      "replies": [
+        {
+          "label": "Evidence",
+          "prompt": "Source 2",
+          "reply": {
+            "points": [
+              "Source 1 timed out after 30 seconds at 250,000 rows.",
+              "Source 2 reports a 0.6 second acknowledgment and 40 seconds until download at 250,000 rows."
+            ]
+          }
+        },
+        {
+          "label": "Tradeoffs",
+          "prompt": "the page must respond within two seconds",
+          "reply": {
+            "points": [
+              "Source 2 meets the page response target in its single-user trial. The CSV is available later.",
+              "No test covers concurrent exports."
+            ]
+          }
+        },
+        {
+          "label": "Decision brief",
+          "prompt": "No test covers concurrent exports.",
+          "reply": {
+            "recommendation": "Pilot background exports. The trial met the page response target at 250,000 rows.",
+            "evidence": [
+              "Page response at 250,000 rows. Direct download timed out after 30 seconds (source 1). Background export acknowledged the request in 0.6 seconds (source 2).",
+              "Time until download. Background export produced the CSV after 40 seconds in a single-user trial (source 2)."
+            ],
+            "openQuestions": [
+              "How long do acknowledgment and file delivery take with five concurrent 250,000-row exports?"
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "files": {
+          "research-compare.md": [
+            "## Recommendation",
+            "Pilot background exports.",
+            "## Evidence by criterion",
+            "0.6 seconds (source 2).",
+            "## What to verify",
+            "five concurrent 250,000-row exports?"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Stop when evidence extraction fails",
+      "args": {
+        "question": "Which export design meets the two-second page response target?",
+        "sources": [
+          "Direct download timed out during the 250,000-row trial.",
+          "Background export acknowledged the request in 0.6 seconds."
+        ]
+      },
+      "replies": [
+        { "label": "Evidence", "fail": "The agent timed out." },
+        {
+          "label": "Tradeoffs",
+          "reply": {
+            "points": ["Only background export met the response target."]
+          }
+        }
+      ],
+      "expect": { "fails": "minOk" }
+    }
+  ]
+}
