@@ -1,7 +1,6 @@
 @import "tailwindcss" source(none);
 @source "./*.tsx";
 @source "../vendor/shadcn/*.tsx";
-@import "../vendor/plain-agent-ui/tokens.css";
 @custom-variant dark (&:where(.dark, .dark *));
 @font-face {
   font-family: "Geist";
@@ -100,29 +99,9 @@ dd { margin-inline-start: 0; }
   --panel-label: .6875rem;
   --panel-heading: .875rem;
   --panel-title: .9375rem;
-  --paui-info: var(--ring);
-  --paui-success: light-dark(#17624a, #8ddfb0);
-  --paui-warn: light-dark(#86430b, #f4bd77);
-  --paui-canvas: var(--background);
-  --paui-surface: var(--card);
-  --paui-surface-raised: var(--popover);
-  --paui-subtle: var(--muted);
-  --paui-ink: var(--foreground);
-  --paui-muted: var(--muted-foreground);
-  --paui-faint: var(--muted-foreground);
-  --paui-border: var(--border);
-  --paui-border-strong: var(--border);
-  --paui-focus: var(--ring);
-  --paui-accent: var(--ring);
-  --paui-danger: var(--destructive);
-  --paui-danger-soft: color-mix(in srgb, var(--destructive) 18%, var(--card));
-  --paui-chart-grid: var(--border);
-  --paui-chart-line: var(--ring);
-  --paui-chart-selection: var(--ring);
-  --paui-lanes-done-bar: color-mix(in srgb, var(--foreground) 23%, var(--card));
-  --paui-lanes-running-bar: color-mix(in srgb, var(--paui-info) 32%, var(--card));
-  --paui-waterfall-selection: color-mix(in srgb, var(--ring) 16%, var(--card));
-  --paui-font: var(--font-sans);
+  --panel-info: var(--ring);
+  --panel-success: light-dark(#17624a, #8ddfb0);
+  --panel-warn: light-dark(#86430b, #f4bd77);
   max-inline-size: 600px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -200,15 +179,10 @@ dd { margin-inline-start: 0; }
 .panel-steps li > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .panel-steps li > small { flex: none; font-variant-numeric: tabular-nums; }
 .panel-shell h3.panel-phase { margin: 8px 0 2px; color: var(--muted-foreground); font-size: var(--panel-caption); font-weight: 600; }
-/* Read-only Affika rows (the Flow tab's call sites and findings), sized like the step list's rows. */
 .workflow-steps {
   margin: 0;
   padding: 0;
   list-style: none;
-  --paui-row-font-size: var(--panel-text);
-  --paui-row-meta-size: var(--panel-caption);
-  --paui-row-padding-inline: 0px;
-  --paui-row-min-height: 26px;
 }
 /* The run screen spaces its header, tabs and content like the workflow screen does. */
 .workflow-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -230,7 +204,7 @@ dd { margin-inline-start: 0; }
 .panel-fields code { font-family: var(--font-mono); font-size: var(--panel-caption); }
 .panel-fields li > small { flex: none; font-variant-numeric: tabular-nums; }
 /* A segmented control like the one Orca's Checks panel uses to filter comments. */
-.panel-shell paui-compact-tabs::part(tablist) {
+.panel-shell .panel-tabs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -241,7 +215,7 @@ dd { margin-inline-start: 0; }
   background: var(--background);
   overflow: visible;
 }
-.panel-shell paui-compact-tabs button {
+.panel-shell .panel-tabs button {
   min-block-size: 26px;
   padding: 0 4px;
   border: 0;
@@ -255,20 +229,7 @@ dd { margin-inline-start: 0; }
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.panel-shell paui-compact-tabs button[aria-selected="true"] { background: var(--muted); color: var(--foreground); }
-.panel-shell paui-empty-state { padding: 4px 0; border: 0; }
-.panel-shell paui-skeleton { padding-block: 6px; }
-/* `p` keeps author line breaks; inside a component that would draw its template whitespace. */
-.panel-shell :is(paui-tooltip, paui-empty-state, paui-skeleton) { white-space: normal; }
-.panel-shell paui-tooltip { flex: none; }
-.panel-shell paui-approval-card { display: block; margin-block: 8px; }
-.panel-shell paui-tool-call-group { display: block; margin-block: 2px; }
-.panel-shell paui-step-list {
-  --paui-row-font-size: var(--panel-text);
-  --paui-row-meta-size: var(--panel-caption);
-  --paui-row-padding-inline: 0px;
-  --paui-row-min-height: 26px;
-}
+.panel-shell .panel-tabs button[aria-selected="true"] { background: var(--muted); color: var(--foreground); }
 .panel-shell form.panel-section { padding: 0 var(--panel-gutter) 10px; }
 .panel-shell .question-field > small { display: block; margin-block-end: 3px; }
 .panel-shell .question-field label small { font-weight: 400; }
@@ -281,10 +242,10 @@ dd { margin-inline-start: 0; }
 .panel-inline-fields input { inline-size: 6em; }
 .panel-label select { max-inline-size: 60%; color: var(--foreground); background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; font: inherit; font-size: var(--panel-caption); letter-spacing: 0; text-transform: none; }
 .panel-row:hover:enabled { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-.panel-shell svg[data-tone="success"] { color: var(--paui-success); }
-.panel-shell svg[data-tone="warning"] { color: var(--paui-warn); }
+.panel-shell svg[data-tone="success"] { color: var(--panel-success); }
+.panel-shell svg[data-tone="warning"] { color: var(--panel-warn); }
 .panel-shell svg[data-tone="danger"] { color: var(--destructive); }
-.panel-shell svg[data-tone="info"] { color: var(--paui-info); }
+.panel-shell svg[data-tone="info"] { color: var(--panel-info); }
 @media (prefers-reduced-motion: no-preference) {
   .panel-spin { animation: panel-spin 1s linear infinite; }
 }
@@ -297,3 +258,84 @@ dd { margin-inline-start: 0; }
 .panel-shell :is(textarea, input) { font-size: var(--panel-text); }
 .panel-shell :is(select, input[type="number"]) { color: var(--foreground); background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; max-inline-size: 100%; }
 .panel-stack { display: grid; gap: 5px; min-inline-size: 0; }
+
+.status-icon { display: inline-flex; flex: none; align-items: center; }
+.panel-empty { padding-block: 4px; }
+.panel-empty strong { display: block; font-weight: 500; }
+.loading-lines { margin-block: 6px; background: repeating-linear-gradient(var(--muted) 0 14px, transparent 14px 22px); }
+.unlisted > button { display: flex; align-items: center; cursor: pointer; gap: 4px; text-align: start; padding: 6px 0; }
+.unlisted svg { inline-size: 13px; block-size: 13px; }
+.unlisted [aria-expanded="true"] svg, .span-title[aria-expanded="true"] svg { transform: rotate(90deg); }
+.unlisted [hidden] { display: none; }
+.confirmation, .file-preview, .tool-call { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+.confirmation { margin-block: 8px; }
+.panel-shell .confirmation h3 { margin: 0 0 6px; font-size: var(--panel-heading); }
+.confirmation dl > div { display: grid; gap: 8px; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); }
+.confirmation dt { margin: 0; }
+.confirmation .panel-summary { margin-top: 10px; justify-content: flex-end; }
+.file-preview { padding: 0; overflow: hidden; }
+.file-preview .panel-summary { padding: 4px 10px; border-bottom: 1px solid var(--border); margin: 0; }
+.file-preview pre { background: var(--card); white-space: pre; overflow: auto; margin: 0; max-height: 65vh; }
+.file-preview pre[data-wrap="true"] { white-space: pre-wrap; }
+.tool-call summary { cursor: pointer; }
+.tool-call strong { font-weight: 500; margin-inline-end: 6px; }
+.tool-call .panel-link { text-align: start; overflow-wrap: anywhere; }
+.tool-call code, .tool-call > span { display: block; }
+.tool-call [role="alert"] { color: var(--destructive); }
+.step-list { list-style: none; padding: 0; margin: 0; }
+.step-list li.parallel { box-shadow: inset 2px 0 var(--border); }
+.step-list .parallel-label { display: block; padding-block: 4px; }
+.step-list button, .outline-row { display: flex; align-items: center; gap: 8px; padding-block: 4px; width: 100%; min-height: 26px; text-align: start; }
+.step-list button { padding-block: 6px; cursor: pointer; border-radius: 4px; }
+.step-list button:hover, .span-title:is(button):hover, .unlisted button:hover { background: var(--accent); }
+.step-main, .outline-row > span { min-width: 0; flex: 1; }
+.step-main small, .outline-row span small { display: block; }
+.step-time, .step-list svg, .step-list img, .outline-row svg { flex: none; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.step-badge { color: var(--muted-foreground); border-radius: 5px; background: color-mix(in srgb, currentColor 12%, var(--card)); font-size: var(--panel-caption); padding: 1px 6px; }
+.step-badge[data-tone="info"] { color: var(--ring); }
+.step-badge[data-tone="danger"] { color: var(--destructive); }
+.step-badge[data-tone="warning"] { color: var(--panel-warn); }
+@media (prefers-color-scheme: dark) { html:not(.light) .mono-mark { filter: invert(1); } }
+html.dark .mono-mark { filter: invert(1); }
+.timeline { font-variant-numeric: tabular-nums; overflow: hidden; padding-inline: 10px; }
+.time-axis { height: 30px; border-bottom: 1px solid var(--border); margin-inline: -10px; padding-inline: 10px; }
+.time-axis > span { display: none; color: var(--muted-foreground); text-transform: uppercase; font-size: var(--panel-label); }
+.time-axis > div { position: relative; height: 100%; }
+.time-axis small { position: absolute; padding-left: 5px; line-height: 30px; border-left: 1px solid var(--border); white-space: nowrap; }
+.time-axis small:first-child { border-color: var(--ring); }
+.span-row { position: relative; padding-block: 3.5px; }
+.span-row:not([data-depth="0"])::before { content: ""; position: absolute; inset: 4px auto 16px 7px; width: 1px; pointer-events: none; background: var(--border); opacity: .5; }
+.span-row[data-depth="2"]::before { box-shadow: 14px 0 var(--border); }
+.span-title { width: 100%; display: flex; align-items: center; gap: 7px; text-align: start; padding: 3px 2px; min-width: 0; }
+button.span-title { cursor: pointer; font-weight: 500; border-radius: 4px; }
+.span-title svg { color: var(--muted-foreground); flex: none; }
+.span-symbol { display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--border) 40%, transparent); width: 21px; height: 21px; flex: none; border-radius: 6px; }
+.span-symbol > span { background: var(--muted-foreground); height: 8px; width: 8px; border-radius: 2px; }
+[data-depth="1"] .span-title { padding-inline-start: 14px; }
+[data-depth="2"] .span-title { padding-inline-start: 48px; }
+.span-track { margin-top: 2px; }
+.span-track small { position: absolute; inset-inline-end: 2px; top: 9px; }
+.span-title { padding-inline-end: 64px; }
+.span-bar { display: block; min-width: 2px; height: 10px; background: var(--muted); border: 1px solid color-mix(in srgb,var(--border) 60%,transparent); border-radius: 3px; }
+[data-depth="2"] .span-bar, [data-status="Running"] .span-bar { background: color-mix(in srgb,var(--ring) 16%,var(--background)); }
+[data-status="Failed"] .span-bar { background: color-mix(in srgb,var(--destructive) 30%,var(--card)); }
+@container panel (min-width: 480px) {
+  .timeline { position: relative; margin-inline: 10px; padding: 0; --time-label: 62px; }
+  .span-row { display: grid; grid-template-columns: 44% minmax(0,1fr) var(--time-label); align-items: center; padding-block: 1px; }
+  .time-axis { display: flex; align-items: center; }
+  .time-axis > div { position: absolute; inset: 0 var(--time-label) 0 44%; pointer-events: none; }
+  .time-axis small { height: 100%; }
+  .span-row:not([data-depth="0"])::before { bottom: 4px; }
+  .time-axis > span { display: block; }
+  .span-title { padding-inline-end: 6px; }
+  .span-track { display: flex; align-items: center; margin: 0; position: relative; }
+  .span-track small { position: static; flex: none; white-space: nowrap; margin-inline-start: 4px; }
+  .span-bar { height: 14px; flex: none; }
+}
+@container panel (max-width: 210px) {
+  .span-title, [data-depth] .span-title { padding-inline: 0; }
+  .span-row:not([data-depth="0"])::before { display: none; }
+  .span-track small { position: static; }
+  .step-list button { flex-wrap: wrap; }
+  .step-main { flex-basis: 60%; }
+}

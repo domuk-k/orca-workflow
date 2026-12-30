@@ -1,67 +1,9 @@
-import "../vendor/plain-agent-ui/paui-code-block.js";
-import "../vendor/plain-agent-ui/paui-compact-tabs.js";
-import "../vendor/plain-agent-ui/paui-empty-state.js";
-import "../vendor/plain-agent-ui/paui-skeleton.js";
-import "../vendor/plain-agent-ui/paui-tooltip.js";
-import { createElement, type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { StepRecord } from "../../src/workflow/record";
+import { Button } from "../vendor/shadcn/button";
 
 /** Measured tokens, as the run record stores them for a step. */
 type Usage = NonNullable<StepRecord["usage"]>;
-
-// The property each Affika element takes its data on.
-const elementProperties = {
-  "paui-step-list": "steps",
-  "paui-approval-card": "request",
-  "paui-trace-waterfall": "trace",
-  "paui-code-block": "value",
-};
-
-/** An Affika element fed through its data property, with the host theme and one event handler. */
-export function PlainAgentElement({
-  name,
-  value,
-  attributes,
-  onEvent,
-  children,
-}: {
-  name: keyof typeof elementProperties;
-  value: unknown;
-  attributes?: {
-    view?: "chart";
-    metrics?: "provided";
-    lang?: "en";
-    "quiet-success"?: "";
-    variant?: "inline";
-    // React sets a custom element's own property where it has one: `wrap` is a boolean there.
-    wrap?: true;
-    label?: string;
-  };
-  onEvent?: {
-    type: "span-toggle" | "paui-step-open" | "paui-approval-decision";
-    handle: (event: Event) => void;
-  };
-  /** Host markup for the element's named slots. */
-  children?: ReactNode;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !onEvent) return;
-    element.addEventListener(onEvent.type, onEvent.handle);
-    return () => element.removeEventListener(onEvent.type, onEvent.handle);
-  }, [onEvent]);
-  const initial = useRef("");
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const next = JSON.stringify([name, value]);
-    if (initial.current === next) return;
-    initial.current = next;
-    Reflect.set(element, elementProperties[name], value);
-  }, [name, value]);
-  return createElement(name, { ref, ...attributes, theme: "host" }, children);
-}
 
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
@@ -123,18 +65,12 @@ export function Empty({
   children?: ReactNode;
   action?: ReactNode;
 }) {
-  return createElement(
-    "paui-empty-state",
-    { state },
-    <span key="title" slot="title">
-      {title}
-    </span>,
-    children,
-    action && (
-      <span key="action" slot="action">
-        {action}
-      </span>
-    ),
+  return (
+    <div className="panel-empty" role={state === "error" ? "alert" : undefined}>
+      <strong>{title}</strong>
+      {children && <div className="muted">{children}</div>}
+      {action}
+    </div>
   );
 }
 
@@ -157,12 +93,16 @@ export function Loading({
       }
     >
       <span className="sr-only">{label}</span>
-      {createElement("paui-skeleton", { shape: "text", lines })}
+      <div
+        aria-hidden="true"
+        className="loading-lines"
+        style={{ height: lines * 22 }}
+      />
     </div>
   );
 }
 
-/** Names an icon that carries meaning on its own, on hover and on focus. */
+/** Adds a native hover label to an icon with its own accessible name. */
 export function Tip({
   label,
   children,
@@ -170,7 +110,11 @@ export function Tip({
   label: string;
   children: ReactNode;
 }) {
-  return createElement("paui-tooltip", { label }, children);
+  return (
+    <span className="status-icon" title={label}>
+      {children}
+    </span>
+  );
 }
 
 /** Splits one screen into named views; the reader sees one at a time. */
@@ -190,23 +134,162 @@ export function Tabs<Id extends string>({
   selected: Id;
   onSelect: (id: Id) => void;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  const shape = JSON.stringify(tabs);
-  useEffect(() => {
-    if (!ref.current) return;
-    Reflect.set(ref.current, "tabs", JSON.parse(shape));
-    Reflect.set(ref.current, "selectedId", selected);
-  }, [shape, selected]);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const select = (event: Event) => {
-      const id = event instanceof CustomEvent ? event.detail?.id : undefined;
-      const tab = tabs.find((item) => item.id === id);
-      if (tab) onSelect(tab.id);
-    };
-    element.addEventListener("paui-select", select);
-    return () => element.removeEventListener("paui-select", select);
-  });
-  return createElement("paui-compact-tabs", { ref, label });
+  const enabled = tabs.filter((tab) => !tab.disabled);
+  return (
+    <div role="tablist" className="panel-tabs" aria-label={label}>
+      {tabs.map(({ id, label: title, count, disabled }) => (
+        <button
+          type="button"
+          role="tab"
+          key={id}
+          disabled={disabled}
+          aria-selected={selected === id}
+          tabIndex={selected === id ? 0 : -1}
+          onClick={() => onSelect(id)}
+          onKeyDown={(event) => {
+            const i = enabled.findIndex((tab) => tab.id === id);
+            const n = enabled.length;
+            const next = (
+              {
+                ArrowRight: (i + 1) % n,
+                ArrowLeft: (i + n - 1) % n,
+                Home: 0,
+                End: n - 1,
+              } as Record<string, number>
+            )[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            event.currentTarget.parentElement
+              ?.querySelectorAll<HTMLButtonElement>("button:not([disabled])")
+              [next]?.focus();
+            const target = enabled[next];
+            if (target) onSelect(target.id);
+          }}
+        >
+          {title}
+          {count !== undefined && <span> ({count})</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
+
+export function Confirmation({
+  request,
+  note,
+  action,
+  busy = false,
+  onDecision,
+}: {
+  request: {
+    title: string;
+    description?: string;
+    details?: { label: string; value: string }[];
+    risk: string;
+  };
+  note?: string;
+  action: string;
+  busy?: boolean;
+  onDecision: (approved: boolean) => void;
+}) {
+  const id = useId();
+  const size = note ? "sm" : "xs";
+  return (
+    <section
+      className="confirmation"
+      aria-labelledby={id}
+      aria-busy={busy}
+      data-risk={request.risk}
+      onKeyDown={(event) => {
+        if (event.repeat || event.nativeEvent.isComposing || busy) return;
+        if (
+          event.key === "Escape" ||
+          (event.key === "Enter" && (event.ctrlKey || event.metaKey))
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          onDecision(event.key === "Enter");
+        }
+      }}
+    >
+      <h3 id={id}>{request.title}</h3>
+      {request.description && <p>{request.description}</p>}
+      {note && <p className="confirmation-note">{note}</p>}
+      {!!request.details?.length && (
+        <dl>
+          {request.details.map(({ label, value }, i) => (
+            <div key={label + i}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="panel-summary">
+        <Button
+          type="button"
+          variant="outline"
+          size={size}
+          disabled={busy}
+          ref={focusOnMount}
+          onClick={() => onDecision(false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size={size}
+          variant={request.risk === "high" ? "destructive" : "default"}
+          disabled={busy}
+          onClick={() => onDecision(true)}
+        >
+          {action}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function FilePreview({
+  filename,
+  content,
+  copyText,
+}: {
+  filename: string;
+  content: string;
+  copyText?: (text: string) => boolean;
+}) {
+  const [wrap, setWrap] = useState(true);
+  const [copied, setCopied] = useState<boolean>();
+  return (
+    <div className="file-preview">
+      <div className="panel-summary">
+        {copyText && (
+          <button
+            className="panel-link"
+            type="button"
+            onClick={() => setCopied(copyText(content))}
+          >
+            Copy
+          </button>
+        )}
+        <button
+          type="button"
+          className="panel-link"
+          aria-pressed={wrap}
+          onClick={() => setWrap(!wrap)}
+        >
+          Wrap lines
+        </button>
+        {copied !== undefined && (
+          <span role="status">{copied ? "Copied" : "Could not copy."}</span>
+        )}
+      </div>
+      <pre aria-label={filename} data-wrap={wrap} tabIndex={0}>
+        {content}
+      </pre>
+    </div>
+  );
 }

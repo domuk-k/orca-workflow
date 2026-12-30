@@ -62,10 +62,6 @@ export function runDoor(
 
 const changedText = "The script changed since you last approved it.";
 
-/**
- * What a confirming door's Affika Approval Card shows. The card cuts its description to one line,
- * so what must be read in full goes in `note`, which the panel puts in the card's preview slot.
- */
 export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
   const note = (text: string) =>
     [door.changed && changedText, text].filter(Boolean).join(" ");

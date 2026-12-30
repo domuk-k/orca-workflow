@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ChevronRight,
   CircleCheck,
   CircleDashed,
@@ -9,13 +10,7 @@ import {
   LoaderCircle,
   TriangleAlert,
 } from "lucide-react";
-import { createElement, type ReactNode, useRef, useState } from "react";
-import "../vendor/plain-agent-ui/paui-approval-card.js";
-import "../vendor/plain-agent-ui/paui-row.js";
-import "../vendor/plain-agent-ui/paui-step-list.js";
-import "../vendor/plain-agent-ui/paui-tool-call-card.js";
-import "../vendor/plain-agent-ui/paui-tool-call-group.js";
-import "../vendor/plain-agent-ui/paui-trace-waterfall.js";
+import { type ReactNode, useRef, useState } from "react";
 import type {
   PreviewedRunFile,
   WorkflowDefinition,
@@ -25,18 +20,19 @@ import type {
 import type { StepRecord, WorkspaceChanges } from "../../src/workflow/record";
 import { Button } from "../vendor/shadcn/button";
 import {
+  Confirmation,
   Empty,
   elapsedText,
   formatRunTime,
-  PlainAgentElement,
   Tabs,
   Tip,
   totalUsage,
   usageText,
 } from "./panel-parts";
-import { providerIcon } from "./provider-icons";
+import { openaiIcon, providerIcon } from "./provider-icons";
 import { resumeAnywayApproval } from "./run-approval";
 import { exportedLines, recordPlace } from "./run-places";
+import { Timeline } from "./timeline";
 import type { Exported } from "./workflow-run";
 
 // What a person is shown: the record's states, plus a run whose engine died (`interrupted`) and
@@ -101,18 +97,6 @@ export const shortId = (id: string) => id.slice(0, 8);
 /** "Live run", "Test run · <case>": the mode always, the case when the run names one. */
 export const runTitle = (run: WorkflowRunSummary) =>
   [`${modeWord[run.mode]} run`, run.caseName].filter(Boolean).join(" · ");
-
-// The names Affika's timeline gives the same outcomes.
-const spanStates = {
-  running: "running",
-  passed: "done",
-  done: "done",
-  failed: "failed",
-  stopped: "cancelled",
-  unknown: "unknown",
-  interrupted: "paused",
-  unfollowed: "unknown",
-} satisfies Record<Status, string>;
 
 export const steps = (run: WorkflowRun) =>
   run.record.phases.flatMap((phase) => phase.steps);
@@ -231,93 +215,46 @@ function RunTimeline({
 }) {
   const phases = run.record.phases.filter((phase) => phase.steps.length > 0);
   const origin = Math.min(...steps(run).map((step) => step.startedAt));
-  const span = (step: StepRecord) => ({
-    id: step.id,
-    name: step.title,
-    kind: step.kind === "command" ? "tool" : "llm",
-    status: spanStates[stepStatus(run, step)],
-    start: step.startedAt - origin,
-    end: step.endedAt === undefined ? undefined : step.endedAt - origin,
-    // A test run answers from recorded replies: no provider was called, so no mark.
-    icon:
-      run.mode === "live" && step.kind === "agent"
-        ? providerIcon(step.agent, step.model)
-        : undefined,
-  });
-  const children = phases.map((phase, index) => {
-    const spans = phase.steps.map(span);
+  const groups = phases.map((phase, index) => {
+    const entries = phase.steps.map((step) => ({
+      id: step.id,
+      name: step.title,
+      status: marks[stepStatus(run, step)].label,
+      start: step.startedAt - origin,
+      end: step.endedAt === undefined ? undefined : step.endedAt - origin,
+      icon:
+        run.mode === "live" && step.kind === "agent"
+          ? providerIcon(step.agent, step.model)
+          : undefined,
+    }));
     const worst = (
       ["running", "unfollowed", "failed", "unknown", "stopped"] as const
     ).find((status) =>
       phase.steps.some((step) => stepStatus(run, step) === status),
     );
     return {
-      id: `phase-${index}`,
+      id: "phase-" + index,
       name: phase.title,
-      kind: "agent",
-      status: spanStates[worst ?? "done"],
-      start: Math.min(...spans.map(({ start }) => start)),
-      end: spans.every(({ end }) => end !== undefined)
-        ? Math.max(...spans.map(({ end }) => end ?? 0))
+      status: marks[worst ?? "done"].label,
+      start: Math.min(...entries.map((item) => item.start)),
+      end: entries.every((item) => item.end !== undefined)
+        ? Math.max(...entries.map((item) => item.end ?? 0))
         : undefined,
-      children: spans,
+      entries,
     };
   });
-  const running = run.engine === "running";
-  const last = Math.max(...children.map(({ start, end }) => end ?? start));
-  // Folding is ours to keep: a phase arrives folded, and what the reader opens stays open while
-  // later phases arrive and while they look at another tab or a step.
-  const collapsedIds = children
-    .map(({ id }) => id)
-    .filter((id) => !opened.ids.includes(id));
   return (
-    <PlainAgentElement
-      name="paui-trace-waterfall"
-      // Not `bar="inline"`: at 290px it wraps names to five lines and leaves the axis one tick.
-      attributes={{ view: "chart", metrics: "provided" }}
-      onEvent={{
-        type: "span-toggle",
-        handle(event) {
-          if (!(event instanceof CustomEvent)) return;
-          const { id, expanded } = event.detail ?? {};
-          if (typeof id === "string") opened.toggle(id, Boolean(expanded));
-        },
-      }}
-      value={{
-        title: "Timeline",
-        locale: "en",
-        startedAt: origin,
-        // No range or tick: the component scales its axis to the record, milliseconds included.
-        now: running ? undefined : last,
-        costBreakdown: false,
-        collapsedIds,
-        root: {
-          id: run.id,
-          name: runTitle(run),
-          kind: "agent",
-          status: spanStates[runStatus(run)],
-          start: 0,
-          end: running ? undefined : last,
-          children,
-        },
-      }}
+    <Timeline
+      title={runTitle(run)}
+      status={marks[runStatus(run)].label}
+      groups={groups}
+      opened={opened}
+      origin={origin}
+      running={run.engine === "running"}
     />
   );
 }
 
-// The Affika step list's states for ours; its default English words are the panel's.
-const stepListStates = {
-  running: "running",
-  passed: "done",
-  done: "done",
-  failed: "failed",
-  stopped: "stopped",
-  unknown: "unconfirmed",
-  interrupted: "paused",
-  unfollowed: "unfollowed",
-} satisfies Record<Status, string>;
-
-/** A phase's agent steps as the Affika step list; each row opens the step's own screen. */
 function StepList({
   run,
   steps: shown,
@@ -333,44 +270,60 @@ function StepList({
   const sizes = new Map<string, number>();
   for (const { group } of shown)
     if (group !== undefined) sizes.set(group, (sizes.get(group) ?? 0) + 1);
-  // The group string is also the marker's text, so it says how many ran together.
-  // Known limit: two adjacent groups of the same size read as one. A marker label separate from the
-  // group string, set where the groups are made, would lift it.
-  const groupText = (group: string | undefined) => {
-    const size = group === undefined ? 0 : (sizes.get(group) ?? 0);
-    return size > 1 ? plural(size, "step") : undefined;
-  };
-  const marks = providerMarks(run);
+  const icons = providerMarks(run);
   return (
-    <PlainAgentElement
-      name="paui-step-list"
-      // Success says nothing beside its title; the list still tells assistive tech.
-      attributes={{ lang: "en", "quiet-success": "" }}
-      onEvent={{
-        type: "paui-step-open",
-        handle(event) {
-          if (!(event instanceof CustomEvent)) return;
-          if (typeof event.detail?.id === "string") onOpenStep(event.detail.id);
-        },
-      }}
-      value={shown.map((step) => ({
-        id: step.id,
-        label: step.title,
-        state: stepListStates[stepStatus(run, step)],
-        // The row's description already names a differing agent or model, so the mark needs no
-        // label of its own.
-        icon: marks.get(step.id),
-        description: stepFacts(run, step, shared),
-        duration: tookText(step),
-        action: "open",
-        group: groupText(step.group),
-      }))}
-    />
+    <ol className="step-list">
+      {shown.map((step, index) => {
+        const status = stepStatus(run, step);
+        const { tone, label } = marks[status];
+        const count = step.group ? (sizes.get(step.group) ?? 0) : 0;
+        const first = count > 1 && step.group !== shown[index - 1]?.group;
+        const icon = icons.get(step.id);
+        const facts = stepFacts(run, step, shared);
+        const time = tookText(step);
+        return (
+          <li key={step.id} className={count > 1 ? "parallel" : undefined}>
+            {first && (
+              <small className="parallel-label">
+                Parallel · {plural(count, "step")}
+              </small>
+            )}
+            <button
+              type="button"
+              data-step={step.id}
+              onClick={() => onOpenStep(step.id)}
+            >
+              {icon && (
+                <img
+                  className={icon === openaiIcon ? "mono-mark" : undefined}
+                  alt=""
+                  width="16"
+                  height="16"
+                  src={icon}
+                />
+              )}
+              <span className="step-main">
+                <span className="step-name">{step.title}</span>
+                {facts && <small>{facts}</small>}
+              </span>
+              {time && <small className="step-time">{time}</small>}
+              {status !== "done" && (
+                <span className="step-badge" data-tone={tone}>
+                  {label}
+                </span>
+              )}
+              <ArrowRight size={13} aria-hidden="true" />
+            </button>
+            <span className="sr-only" role="status">
+              {step.title}: {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-// The Affika tool-call card's states for ours. A command no engine follows any more has no end
-// anyone saw, so it reads as unconfirmed.
 const commandStates = {
   running: "running",
   passed: "success",
@@ -382,7 +335,6 @@ const commandStates = {
   unfollowed: "unconfirmed",
 } satisfies Record<Status, string>;
 
-/** A phase's commands as one Affika tool-call group; a failed card opens on its failure text. */
 function CommandGroup({
   run,
   steps: shown,
@@ -390,27 +342,30 @@ function CommandGroup({
   run: WorkflowRun;
   steps: StepRecord[];
 }) {
-  return createElement(
-    "paui-tool-call-group",
-    { theme: "host", locale: "en", label: "Commands" },
-    shown.map((step) =>
-      createElement(
-        "paui-tool-call-card",
-        {
-          key: step.id,
-          theme: "host",
-          locale: "en",
-          tool: "exec",
-          status: commandStates[stepStatus(run, step)],
-          duration:
-            step.endedAt === undefined
-              ? undefined
-              : step.endedAt - step.startedAt,
-          error: step.failure,
-        },
-        step.title,
-      ),
-    ),
+  return (
+    <section aria-label="Commands" className="panel-stack">
+      {shown.map((step) => {
+        const state = stepStatus(run, step);
+        return (
+          <details
+            className="tool-call"
+            key={step.id}
+            open={!!step.failure}
+            data-status={commandStates[state]}
+          >
+            <summary>
+              <strong>exec</strong>{" "}
+              <small>
+                {marks[state === "unfollowed" ? "unknown" : state].label}{" "}
+                {tookText(step)}
+              </small>
+            </summary>
+            <code>{step.title}</code>
+            {step.failure && <p role="alert">{step.failure}</p>}
+          </details>
+        );
+      })}
+    </section>
   );
 }
 
@@ -659,10 +614,6 @@ export function RunView({
 /** Opens a page in the person's browser through Orca's shell; false when it could not. */
 export type OpenLink = (url: string) => Promise<boolean>;
 
-/**
- * A step's searches and opened pages as Affika tool-call cards. An opened page carries its link
- * when the screen can open one; the card asks, and the host opens it.
- */
 function WebCalls({
   web,
   openLink,
@@ -685,40 +636,28 @@ function WebCalls({
   ];
   if (calls.length === 0) return null;
   return (
-    <section
-      className="panel-section"
-      aria-label="Web calls"
-      ref={(section) => {
-        if (!section || !openLink) return;
-        const open = (event: Event) => {
-          const href =
-            event instanceof CustomEvent ? event.detail?.href : undefined;
-          if (typeof href === "string")
-            void openLink(href).then((opened) => setFailed(!opened));
-        };
-        section.addEventListener("paui-open-link", open);
-        return () => section.removeEventListener("paui-open-link", open);
-      }}
-    >
+    <section className="panel-section" aria-label="Web calls">
       <div className="panel-label">
         <h2>Web calls</h2>
       </div>
       {failed && <p role="alert">Could not open the page.</p>}
       <div className="panel-stack">
-        {calls.map(({ tool, text, href }, index) =>
-          createElement(
-            "paui-tool-call-card",
-            {
-              key: `${index}-${text}`,
-              theme: "host",
-              locale: "en",
-              tool,
-              status: "success",
-              href,
-            },
-            text,
-          ),
-        )}
+        {calls.map(({ tool, text, href }, index) => (
+          <div className="tool-call" key={index + text}>
+            <strong>{tool}</strong>
+            {href && openLink ? (
+              <button
+                className="panel-link"
+                type="button"
+                onClick={async () => setFailed(!(await openLink(href)))}
+              >
+                {text}
+              </button>
+            ) : (
+              <span>{text}</span>
+            )}
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -829,22 +768,19 @@ export function FlowView({ definition }: { definition: WorkflowDefinition }) {
               const Icon = error ? CircleX : TriangleAlert;
               return (
                 <li key={`${finding.line}:${finding.column}:${finding.rule}`}>
-                  {createElement(
-                    "paui-row",
-                    { "icon-label": error ? "Error" : "Warning" },
-                    finding.message,
+                  <div className="outline-row">
                     <Icon
-                      key="icon"
-                      slot="icon"
+                      role="img"
+                      aria-label={error ? "Error" : "Warning"}
                       data-tone={error ? "danger" : "warning"}
-                    />,
-                    <span key="fix" slot="description">
-                      {finding.fix}
-                    </span>,
-                    <span key="line" slot="meta">
-                      line {finding.line}
-                    </span>,
-                  )}
+                      size={14}
+                    />
+                    <span>
+                      {finding.message}
+                      <small>{finding.fix}</small>
+                    </span>
+                    <small>line {finding.line}</small>
+                  </div>
                 </li>
               );
             })}
@@ -880,20 +816,16 @@ export function FlowView({ definition }: { definition: WorkflowDefinition }) {
               // Read-only rows: an outline has no state, so no step list that would claim one.
               return (
                 <li key={`${index}-${step.line}`}>
-                  {createElement(
-                    "paui-row",
-                    null,
-                    step.label === null ? (
-                      "(label set at run time)"
-                    ) : (
-                      <OutlineLabel key="label" label={step.label} />
-                    ),
-                    marks && (
-                      <span key="meta" slot="meta">
-                        {marks}
-                      </span>
-                    ),
-                  )}
+                  <div className="outline-row">
+                    <span>
+                      {step.label === null ? (
+                        "(label set at run time)"
+                      ) : (
+                        <OutlineLabel label={step.label} />
+                      )}
+                    </span>
+                    {marks && <small>{marks}</small>}
+                  </div>
                 </li>
               );
             })}
@@ -961,12 +893,6 @@ function WorkspaceChangesLine({ changes }: { changes: WorkspaceChanges }) {
     </section>
   );
 }
-
-// One stable callback, so React calls it when the element mounts and not on every render. A
-// slotted button shows only once its card has assigned it, so the focus waits for the next frame.
-export const focusOnMount = (element: HTMLElement | null) => {
-  if (element) requestAnimationFrame(() => element.focus());
-};
 
 /** The Orca workspace a live run left behind, and the one action it offers: removing it. */
 export function WorkspaceRow({
@@ -1050,11 +976,10 @@ export function WorkspaceRow({
         </p>
       )}
       {confirming && (
-        <PlainAgentElement
-          name="paui-approval-card"
-          attributes={{ variant: "inline" }}
-          value={{
-            id: `clean-${run.id}`,
+        <Confirmation
+          action="Delete workspace"
+          busy={cleaning}
+          request={{
             title: `Delete workspace ${name}`,
             description: [
               "Deletes the Orca workspace and its sessions, and the files agents wrote there.",
@@ -1064,42 +989,22 @@ export function WorkspaceRow({
               .filter(Boolean)
               .join(" "),
             risk: "high",
-            locale: "en",
-            busy: cleaning,
           }}
-          onEvent={{
-            type: "paui-approval-decision",
-            handle(event) {
-              if (!(event instanceof CustomEvent)) return;
-              if (event.detail?.decision !== "approve") {
-                landing.current = "row";
-                setConfirming(false);
-                return;
-              }
-              // The confirmation stays, busy, until the workspace is gone or the attempt failed.
-              setCleaning(true);
-              void onClean(force).then((removed) => {
-                landing.current = removed ? "removed" : "row";
-                setCleaning(false);
-                setConfirming(false);
-              });
-            },
+          onDecision={(approved) => {
+            if (!approved) {
+              landing.current = "row";
+              setConfirming(false);
+              return;
+            }
+            // The confirmation stays, busy, until the workspace is gone or the attempt failed.
+            setCleaning(true);
+            void onClean(force).then((removed) => {
+              landing.current = removed ? "removed" : "row";
+              setCleaning(false);
+              setConfirming(false);
+            });
           }}
-        >
-          {/* Our buttons in Affika's slots: the card wires them, and the safe one takes the focus. */}
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            slot="deny"
-            ref={focusOnMount}
-          >
-            Cancel
-          </Button>
-          <Button type="button" size="xs" variant="destructive" slot="approve">
-            Delete workspace
-          </Button>
-        </PlainAgentElement>
+        />
       )}
     </section>
   );
@@ -1223,32 +1128,14 @@ export function RunControls({
         )}
       </div>
       {run.resume.forcible && confirming && (
-        <PlainAgentElement
-          name="paui-approval-card"
-          attributes={{ variant: "inline" }}
-          value={resumeAnywayApproval(run)}
-          onEvent={{
-            type: "paui-approval-decision",
-            handle(event) {
-              if (!(event instanceof CustomEvent)) return;
-              setConfirming(false);
-              if (event.detail?.decision === "approve") onResume(true);
-            },
+        <Confirmation
+          request={resumeAnywayApproval(run)}
+          action="Resume anyway"
+          onDecision={(approved) => {
+            setConfirming(false);
+            if (approved) onResume(true);
           }}
-        >
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            slot="deny"
-            ref={focusOnMount}
-          >
-            Cancel
-          </Button>
-          <Button type="button" size="xs" slot="approve">
-            Resume anyway
-          </Button>
-        </PlainAgentElement>
+        />
       )}
       {/* Named by what happens, not "resume": whether models get called depends on the mode. */}
       {run.resume.possible && (

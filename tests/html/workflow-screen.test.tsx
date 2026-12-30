@@ -61,7 +61,7 @@ async function mount(
   const tab = (label: string) =>
     act(async () => {
       const button = Array.from(
-        element.querySelectorAll<HTMLButtonElement>("paui-compact-tabs button"),
+        element.querySelectorAll<HTMLButtonElement>(".panel-tabs button"),
       ).find((item) => item.textContent?.trim().startsWith(label));
       button?.focus();
       button?.click();
@@ -111,37 +111,44 @@ function worker(
 
 const settle = (ms: number) => act(() => Bun.sleep(ms));
 
-/** Every item the run screen handed to its Affika step lists, in screen order. */
 const items = (view: { element: HTMLElement }) =>
-  Array.from(view.element.querySelectorAll("paui-step-list")).flatMap(
-    (list) =>
-      Reflect.get(list, "steps") as Record<string, string | undefined>[],
+  Array.from(
+    view.element.querySelectorAll<HTMLButtonElement>(
+      ".step-list button[data-step]",
+    ),
+    (row) => ({
+      id: row.dataset.step,
+      label: row.querySelector(".step-name")?.textContent,
+      description: row.querySelector(".step-main small")?.textContent,
+      duration: row.querySelector(".step-time")?.textContent,
+      state: row.querySelector(".step-badge")?.textContent ?? "Done",
+      icon: row.querySelector("img")?.getAttribute("src") ?? undefined,
+    }),
   );
-
-const approve = (card: Element | null | undefined) =>
-  act(async () =>
-    card?.shadowRoot?.querySelector<HTMLButtonElement>(".approve")?.click(),
-  );
-
-/**
- * Decides on a card whose buttons are the panel's own, in the card's slots. happy-dom does not
- * send a slotted button's events through its slot, so this presses the card's own shortcut
- * (Esc, or Ctrl+Enter), which a real browser handles the same way.
- */
+const approvalText = (card: Element | null | undefined) => ({
+  title: card?.querySelector("h3")?.textContent,
+  description: card?.querySelector("p")?.textContent,
+  risk: card?.getAttribute("data-risk"),
+  details: Array.from(card?.querySelectorAll("dl > div") ?? [], (row) => ({
+    label: row.querySelector("dt")?.textContent,
+    value: row.querySelector("dd")?.textContent,
+  })),
+});
 const press = (
   card: Element | null | undefined,
   decision: "approve" | "deny",
 ) =>
   act(async () =>
-    card?.shadowRoot?.dispatchEvent(
+    card?.querySelector("button")?.dispatchEvent(
       new window.KeyboardEvent("keydown", {
+        bubbles: true,
         key: decision === "deny" ? "Escape" : "Enter",
         ctrlKey: decision === "approve",
       }) as unknown as Event,
     ),
   );
 const workspaceCard = (view: { element: HTMLElement }) =>
-  view.element.querySelector('[aria-label="Workspace"] paui-approval-card');
+  view.element.querySelector('[aria-label="Workspace"] .confirmation');
 
 test("a running run is watched until it passes, then read no more", async () => {
   const id = crypto.randomUUID();
@@ -223,7 +230,7 @@ test("the header holds the run's one action; what an action reports appears unde
         (b) => b.textContent,
       ),
     ).toEqual(["Run remaining steps"]);
-    const tabs = view.element.querySelector("paui-compact-tabs");
+    const tabs = view.element.querySelector(".panel-tabs");
     await view.click("Run remaining steps");
     const alert = view.element.querySelector('[role="alert"]');
     expect(alert?.textContent).toBe("The engine could not start.");
@@ -248,7 +255,7 @@ test("a run that cannot be resumed says why and offers no button", async () => {
   }
 });
 
-test("a phase's commands are one Affika tool-call group, and a failed command keeps its failure", async () => {
+test("a phase's commands are one tool-call group, and a failed command keeps its failure", async () => {
   const run = workflowRun({ state: "failed" }, [
     step({ id: "c1", kind: "command", title: "npm test", state: "done" }),
     step({
@@ -264,15 +271,15 @@ test("a phase's commands are one Affika tool-call group, and a failed command ke
   try {
     await view.openFirstRun();
     await view.tab("Progress");
-    const group = view.element.querySelector("paui-tool-call-group");
-    expect(group?.getAttribute("label")).toBe("Commands");
+    const group = view.element.querySelector("[aria-label=Commands]");
+    expect(group?.getAttribute("aria-label")).toBe("Commands");
     const cards = Array.from(
-      group?.querySelectorAll("paui-tool-call-card") ?? [],
+      group?.querySelectorAll(".tool-call") ?? [],
       (card) => [
-        card.textContent,
-        card.getAttribute("tool"),
-        card.getAttribute("status"),
-        card.getAttribute("error"),
+        card.querySelector("code")?.textContent,
+        card.querySelector("strong")?.textContent,
+        card.getAttribute("data-status"),
+        card.querySelector('[role="alert"]')?.textContent ?? null,
       ],
     );
     expect(cards).toEqual([
@@ -311,23 +318,23 @@ for (const unknown of [false, true])
       expect(view.text()).not.toContain("Agent files · run-1");
       await view.tab("Result");
       expect(view.text()).toContain("Agent files · run-1");
-      const tabs = view.element.querySelector("paui-compact-tabs");
+      const tabs = view.element.querySelector(".panel-tabs");
       // Cancelling puts the focus back on the row's own button.
       await view.click("Clean up");
       await press(workspaceCard(view), "deny");
       expect(document.activeElement).toBe(view.button("Clean up"));
       await view.click("Clean up");
-      expect(view.element.querySelector("paui-compact-tabs")).toBe(tabs);
+      expect(view.element.querySelector(".panel-tabs")).toBe(tabs);
       const card = workspaceCard(view);
       // A quiet confirmation under the row, opened on its safe choice.
-      expect(card?.getAttribute("variant")).toBe("inline");
+      expect(card?.getAttribute("aria-busy")).toBe("false");
       expect(document.activeElement).toBe(view.button("Cancel"));
       // The confirmation names the workspace; the row above it steps aside while it is open.
       expect(view.text()).not.toContain("Agent files · run-1");
       expect(
-        tabs?.previousElementSibling?.querySelector("paui-approval-card"),
+        tabs?.previousElementSibling?.querySelector(".confirmation"),
       ).toBeNull();
-      const request = Reflect.get(card ?? {}, "request");
+      const request = approvalText(card);
       expect(request).toMatchObject({
         title: "Delete workspace run-1",
         description: unknown
@@ -393,8 +400,8 @@ test("a run refused only for its removed workspace says why and resumes with for
     expect(view.text()).toContain(reason);
     expect(view.find("Run remaining steps")).toBeUndefined();
     await view.click("Resume anyway");
-    const card = view.element.querySelector("paui-approval-card");
-    expect(Reflect.get(card ?? {}, "request")).toMatchObject({
+    const card = view.element.querySelector(".confirmation");
+    expect(approvalText(card)).toMatchObject({
       title: "Resume in a new workspace",
       risk: "medium",
     });
@@ -402,7 +409,7 @@ test("a run refused only for its removed workspace says why and resumes with for
     await press(card, "deny");
     expect(w.sent("resume")).toHaveLength(0);
     await view.click("Resume anyway");
-    await press(view.element.querySelector("paui-approval-card"), "approve");
+    await press(view.element.querySelector(".confirmation"), "approve");
     expect(w.sent("resume")).toEqual([
       { kind: "resume", workflowId: entry.id, runId: run.id, force: true },
     ]);
@@ -523,15 +530,15 @@ test("the step list keeps its rows and announces a change of state", async () =>
   try {
     await view.openFirstRun();
     await view.tab("Progress");
-    const list = view.element.querySelector("paui-step-list");
-    const row = list?.shadowRoot?.querySelector('li[data-id="w"]');
+    const list = view.element.querySelector(".step-list");
+    const row = list?.querySelector('button[data-step="w"]');
     await settle(1300);
     expect(view.text()).toContain("Passed");
-    expect(view.element.querySelector("paui-step-list")).toBe(list);
-    expect(list?.shadowRoot?.querySelector('li[data-id="w"]')).toBe(row);
-    expect(
-      list?.shadowRoot?.querySelector('[role="status"]')?.textContent,
-    ).toBe("Writer: Done");
+    expect(view.element.querySelector(".step-list")).toBe(list);
+    expect(list?.querySelector('button[data-step="w"]')).toBe(row);
+    expect(list?.querySelector('[role="status"]')?.textContent).toBe(
+      "Writer: Done",
+    );
   } finally {
     await view.close();
   }
@@ -572,7 +579,7 @@ test("history rows that would read the same also name their run id", async () =>
   }
 });
 
-test("agent steps are the Affika step list with open rows and a quiet success", async () => {
+test("agent steps are the step list with open rows and a quiet success", async () => {
   const run = workflowRun({ state: "failed" }, [
     step({
       id: "writer",
@@ -601,52 +608,43 @@ test("agent steps are the Affika step list with open rows and a quiet success", 
   try {
     await view.openFirstRun();
     await view.tab("Progress");
-    const list = view.element.querySelector("paui-step-list");
-    expect(list?.hasAttribute("quiet-success")).toBe(true);
-    expect(items(view)).toEqual([
+    const list = view.element.querySelector(".step-list");
+    expect(list?.querySelectorAll("button")).toHaveLength(3);
+    expect(items(view)).toMatchObject([
       {
         id: "writer",
         label: "Lead",
-        state: "done",
+        state: "Done",
         description: "gpt-5 · 2K in · 300 out · 1 search · 1 page",
         duration: "3s",
-        action: "open",
       },
       {
         id: "a",
         label: "Left",
-        state: "failed",
+        state: "Failed",
         description: "gpt-5",
         duration: "3s",
-        action: "open",
-        group: "2 steps",
       },
       {
         id: "b",
         label: "Right",
-        state: "done",
+        state: "Done",
         description: "gpt-6",
         duration: "3s",
-        action: "open",
-        group: "2 steps",
       },
     ]);
     // A successful row says nothing beside its title; a failed one keeps its badge.
     const badge = (id: string) =>
-      list?.shadowRoot?.querySelector<HTMLElement>(
-        `li[data-id="${id}"] paui-status-badge`,
-      );
-    expect(badge("writer")?.hidden).toBe(true);
-    expect(badge("a")?.hidden).toBe(false);
+      list?.querySelector<HTMLElement>(`button[data-step="${id}"] .step-badge`);
+    expect(badge("writer")).toBeNull();
+    expect(badge("a")?.textContent).toBe("Failed");
     // The steps that ran together are marked once, by the list; the phase heading is its title.
     expect(
       view.element.querySelector('[aria-label="Progress"] h3')?.textContent,
     ).toBe("Brief");
     expect(
       Array.from(
-        list?.shadowRoot?.querySelectorAll<HTMLElement>(
-          '[part="parallel-group"]:not([hidden])',
-        ) ?? [],
+        list?.querySelectorAll<HTMLElement>(".parallel-label") ?? [],
         (marker) => marker.textContent,
       ),
     ).toEqual(["Parallel · 2 steps"]);
@@ -669,11 +667,9 @@ test("a step row opens the step's screen, and coming back focuses that row", asy
   try {
     await view.openFirstRun();
     await view.tab("Progress");
-    const control = (
-      view.element.querySelector("paui-step-list") as HTMLElement & {
-        stepControl(id: string): HTMLElement | null;
-      }
-    ).stepControl("w");
+    const control = view.element.querySelector<HTMLButtonElement>(
+      'button[data-step="w"]',
+    );
     expect(control?.getAttribute("aria-expanded")).toBeNull();
     await act(async () => control?.click());
     expect(view.element.querySelector("h1")?.textContent).toBe("Writer");
@@ -681,14 +677,10 @@ test("a step row opens the step's screen, and coming back focuses that row", asy
     expect(view.text()).not.toContain("gpt-5");
     expect(view.text()).toContain("Effortlow");
     await view.click("← Live run · delivery");
-    const list = view.element.querySelector("paui-step-list") as HTMLElement & {
-      stepControl(id: string): HTMLElement | null;
-    };
-    const back = list.stepControl("w");
-    // The control lives in the row's own shadow root, so ask that root what has focus.
-    expect((back?.getRootNode() as ShadowRoot | undefined)?.activeElement).toBe(
-      back,
+    const back = view.element.querySelector<HTMLButtonElement>(
+      'button[data-step="w"]',
     );
+    expect(document.activeElement).toBe(back);
   } finally {
     await view.close();
   }
@@ -708,23 +700,13 @@ test("our step states map onto the step list's own unconfirmed and unfollowed", 
     await view.openFirstRun();
     await view.tab("Progress");
     expect(items(view).map(({ id, state }) => [id, state])).toEqual([
-      ["r", "unfollowed"],
-      ["s", "stopped"],
-      ["u", "unconfirmed"],
+      ["r", "Not followed"],
+      ["s", "Stopped"],
+      ["u", "Unconfirmed"],
     ]);
-    // The component's own English words are the panel's, so nothing is overridden.
-    const list = view.element.querySelector("paui-step-list");
-    expect(
-      ["r", "u"].map(
-        (id) =>
-          list?.shadowRoot?.querySelector(
-            `li[data-id="${id}"] paui-status-badge`,
-          )?.textContent,
-      ),
-    ).toEqual(["Not followed", "Unconfirmed"]);
     await act(async () =>
-      (list as HTMLElement & { stepControl(id: string): HTMLElement | null })
-        .stepControl("r")
+      view.element
+        .querySelector<HTMLButtonElement>('button[data-step="r"]')
         ?.click(),
     );
     expect(view.text()).toContain(
@@ -754,12 +736,8 @@ test("a test run's step names no agent or model and claims no Orca agent", async
     await view.tab("Progress");
     expect(items(view)[0]?.description).toBeUndefined();
     await act(async () =>
-      (
-        view.element.querySelector("paui-step-list") as HTMLElement & {
-          stepControl(id: string): HTMLElement | null;
-        }
-      )
-        .stepControl("w")
+      view.element
+        .querySelector<HTMLButtonElement>('button[data-step="w"]')
         ?.click(),
     );
     expect(view.text()).toContain(
@@ -794,8 +772,8 @@ test("command cards say stopped and unconfirmed in the card's own words", async 
     await view.openFirstRun();
     await view.tab("Progress");
     expect(
-      Array.from(view.element.querySelectorAll("paui-tool-call-card"), (card) =>
-        card.getAttribute("status"),
+      Array.from(view.element.querySelectorAll(".tool-call"), (card) =>
+        card.getAttribute("data-status"),
       ),
     ).toEqual(["stopped", "unconfirmed", "unconfirmed"]);
   } finally {
@@ -832,7 +810,7 @@ test("a step's web calls are cards, and an opened page's link goes to the opener
       act(async () => element.querySelector<HTMLElement>(selector)?.click());
     await act(async () =>
       Array.from(
-        element.querySelectorAll<HTMLButtonElement>("paui-compact-tabs button"),
+        element.querySelectorAll<HTMLButtonElement>(".panel-tabs button"),
       )
         .find((item) => item.textContent?.startsWith("History"))
         ?.click(),
@@ -840,37 +818,31 @@ test("a step's web calls are cards, and an opened page's link goes to the opener
     await click('[aria-label="Runs"] button');
     await act(async () =>
       Array.from(
-        element.querySelectorAll<HTMLButtonElement>("paui-compact-tabs button"),
+        element.querySelectorAll<HTMLButtonElement>(".panel-tabs button"),
       )
         .find((item) => item.textContent?.startsWith("Progress"))
         ?.click(),
     );
     await act(async () =>
-      (
-        element.querySelector("paui-step-list") as HTMLElement & {
-          stepControl(id: string): HTMLElement | null;
-        }
-      )
-        .stepControl("w")
+      element
+        .querySelector<HTMLButtonElement>('button[data-step="w"]')
         ?.click(),
     );
     const cards = Array.from(
-      element.querySelectorAll('[aria-label="Web calls"] paui-tool-call-card'),
+      element.querySelectorAll('[aria-label="Web calls"] .tool-call'),
     );
     expect(
       cards.map((card) => [
-        card.getAttribute("tool"),
-        card.textContent,
-        card.getAttribute("href"),
+        card.querySelector("strong")?.textContent,
+        card.lastElementChild?.textContent,
+        card.querySelector("button")?.textContent ?? null,
       ]),
     ).toEqual([
       ["Web search", "mac mini", null],
       ["Open page", "https://example.com/a", "https://example.com/a"],
     ]);
     await act(async () =>
-      cards[1]?.shadowRoot
-        ?.querySelector<HTMLButtonElement>(".ui-tclc__link")
-        ?.click(),
+      cards[1]?.querySelector<HTMLButtonElement>("button")?.click(),
     );
     expect(opened).toEqual(["https://example.com/a"]);
   } finally {
@@ -879,7 +851,38 @@ test("a step's web calls are cards, and an opened page's link goes to the opener
   }
 });
 
-test("a short run's waterfall gets no tick or range: the component chooses its axis", async () => {
+test("arrow keys and Home and End move selection and focus together in run tabs", async () => {
+  const run = workflowRun({ state: "passed" }, [step({ title: "Writer" })]);
+  const view = await mount(worker(run, () => run).services);
+  try {
+    await view.openFirstRun();
+    await view.tab("Progress");
+    for (const [key, title] of [
+      ["ArrowRight", "Timeline"],
+      ["End", "Result"],
+      ["ArrowRight", "Progress"],
+      ["ArrowLeft", "Result"],
+      ["Home", "Progress"],
+    ] as const) {
+      await act(async () =>
+        document.activeElement?.dispatchEvent(
+          new window.KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+          }) as unknown as Event,
+        ),
+      );
+      const selected = view.element.querySelector(
+        '[role="tab"][aria-selected="true"]',
+      );
+      expect(selected?.textContent).toBe(title);
+      expect(document.activeElement).toBe(selected);
+    }
+  } finally {
+    await view.close();
+  }
+});
+test("a four millisecond run shows millisecond ticks and its full duration", async () => {
   const run = workflowRun({ state: "passed" }, [
     step({ startedAt: 1_000, endedAt: 1_004 }),
   ]);
@@ -887,12 +890,15 @@ test("a short run's waterfall gets no tick or range: the component chooses its a
   try {
     await view.openFirstRun();
     await view.tab("Timeline");
-    const trace = Reflect.get(
-      view.element.querySelector("paui-trace-waterfall") ?? {},
-      "trace",
+    expect(
+      Array.from(
+        view.element.querySelectorAll(".time-axis small"),
+        (tick) => tick.textContent,
+      ),
+    ).toEqual(["0s", "2ms"]);
+    expect(view.element.querySelector(".span-track small")?.textContent).toBe(
+      "4ms",
     );
-    expect(trace).not.toHaveProperty("tickInterval");
-    expect(trace).not.toHaveProperty("range");
   } finally {
     await view.close();
   }
@@ -906,10 +912,8 @@ test("a timeline phase a person unfolds stays unfolded across tabs and a step's 
   const phaseToggle = () =>
     Array.from(
       view.element
-        .querySelector("paui-trace-waterfall")
-        ?.shadowRoot?.querySelectorAll<HTMLButtonElement>(
-          "button[data-fold]",
-        ) ?? [],
+        .querySelector(".timeline")
+        ?.querySelectorAll<HTMLButtonElement>("button.span-title") ?? [],
     ).find((button) => button.getAttribute("aria-label")?.startsWith("Brief"));
   try {
     await view.openFirstRun();
@@ -919,12 +923,8 @@ test("a timeline phase a person unfolds stays unfolded across tabs and a step's 
     expect(phaseToggle()?.getAttribute("aria-expanded")).toBe("true");
     await view.tab("Progress");
     await act(async () =>
-      (
-        view.element.querySelector("paui-step-list") as HTMLElement & {
-          stepControl(id: string): HTMLElement | null;
-        }
-      )
-        .stepControl("w")
+      view.element
+        .querySelector<HTMLButtonElement>('button[data-step="w"]')
         ?.click(),
     );
     await view.click("← Live run · delivery");
@@ -935,7 +935,7 @@ test("a timeline phase a person unfolds stays unfolded across tabs and a step's 
   }
 });
 
-test("a result file is Affika's code block, wrapped to the panel and named for assistive tech", async () => {
+test("a result file is a code block, wrapped to the panel and named for assistive tech", async () => {
   const content = '{\n  "durationMs": 4\n}\n';
   const run = workflowRun({
     state: "passed",
@@ -953,13 +953,15 @@ test("a result file is Affika's code block, wrapped to the panel and named for a
     await view.openFirstRun();
     await view.tab("Result");
     await view.click("review.json");
-    const block = view.element.querySelector("paui-code-block");
-    expect(block?.hasAttribute("wrap")).toBe(true);
-    expect(Reflect.get(block ?? {}, "value")).toBe(content);
-    expect(
-      block?.shadowRoot?.querySelector("pre")?.getAttribute("aria-label"),
-    ).toBe("review.json");
-    expect(view.element.querySelector("pre")).toBeNull();
+    const block = view.element.querySelector(".file-preview");
+    const preview = block?.querySelector("pre");
+    expect(preview?.getAttribute("data-wrap")).toBe("true");
+    expect(preview?.textContent).toBe(content);
+    expect(preview?.getAttribute("aria-label")).toBe("review.json");
+    await act(async () =>
+      block?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.click(),
+    );
+    expect(preview?.getAttribute("data-wrap")).toBe("false");
   } finally {
     await view.close();
   }
@@ -1053,8 +1055,8 @@ test("the Flow tab draws the checked outline with its findings, errors first", a
     // The row names its icon for assistive tech, so no hidden text is needed.
     expect(
       Array.from(
-        flow?.querySelectorAll('[aria-label="Findings"] paui-row') ?? [],
-        (row) => row.getAttribute("icon-label"),
+        flow?.querySelectorAll('[aria-label="Findings"] .outline-row') ?? [],
+        (row) => row.querySelector("svg")?.getAttribute("aria-label"),
       ),
     ).toEqual(["Error", "Warning"]);
     expect(flow?.querySelector(".sr-only")).toBeNull();
@@ -1072,11 +1074,10 @@ test("the Flow tab draws the checked outline with its findings, errors first", a
     expect(phases[0]?.querySelectorAll("ul > li")).toHaveLength(2);
     const placeholder = phases[0]?.querySelector(".workflow-placeholder");
     expect(placeholder?.textContent).toBe("candidate.name");
-    const callSite = placeholder?.closest("paui-row");
-    // A read-only Affika row: no button, no state badge, its marks in the meta slot.
-    expect(callSite?.hasAttribute("interactive")).toBe(false);
-    expect(callSite?.querySelector("paui-status-badge")).toBeNull();
-    expect(callSite?.querySelector('[slot="meta"]')?.textContent).toBe(
+    const callSite = placeholder?.closest(".outline-row");
+    expect(callSite?.querySelector("button")).toBeNull();
+    expect(callSite?.querySelector(".step-badge")).toBeNull();
+    expect(callSite?.querySelector(":scope > small")?.textContent).toBe(
       "parallel",
     );
     expect(callSite?.textContent).toBe("분석가 · candidate.nameparallel");
@@ -1089,7 +1090,7 @@ test("the Flow tab draws the checked outline with its findings, errors first", a
     expect(flow?.textContent).toContain(
       "cannot be continued if it stops midway",
     );
-    expect(flow?.querySelector("paui-trace-waterfall")).toBeNull();
+    expect(flow?.querySelector(".timeline")).toBeNull();
   } finally {
     await view.close();
   }
@@ -1182,7 +1183,7 @@ test("the run screen's header is its own section above the tabs, like the workfl
     await view.openFirstRun();
     const header = view.element.querySelector(".workflow-run > .panel-section");
     expect(header?.textContent).toContain("Live");
-    expect(header?.nextElementSibling?.localName).toBe("paui-compact-tabs");
+    expect(header?.nextElementSibling?.getAttribute("role")).toBe("tablist");
   } finally {
     await view.close();
   }
@@ -1281,13 +1282,16 @@ test("a live run's timeline marks each agent step with its observed provider; a 
     try {
       await view.openFirstRun();
       await view.tab("Timeline");
-      const value = Reflect.get(
-        view.element.querySelector("paui-trace-waterfall") ?? {},
-        "trace",
+      const toggle = view.element.querySelector<HTMLButtonElement>(
+        '.timeline [data-depth="1"] button',
       );
-      return value.root.children.flatMap(
-        (phase: { children: { id: string; icon?: string }[] }) =>
-          phase.children.map(({ id, icon }) => [id, icon]),
+      await act(async () => toggle?.click());
+      return Array.from(
+        view.element.querySelectorAll(".span-row[data-step-id]"),
+        (row) => [
+          row.getAttribute("data-step-id"),
+          row.querySelector("img")?.getAttribute("src") ?? undefined,
+        ],
       );
     } finally {
       await view.close();
@@ -1329,17 +1333,12 @@ const execScript = {
   ],
 };
 const confirmation = (view: { element: HTMLElement }) =>
-  view.element.querySelector('[aria-label="Inputs"] paui-approval-card');
+  view.element.querySelector('[aria-label="Inputs"] .confirmation');
 const request = (view: { element: HTMLElement }) =>
-  Reflect.get(confirmation(view) ?? {}, "request") as
-    | {
-        title: string;
-        details: { label: string; value: string }[];
-      }
-    | undefined;
-/** The card's own text, which the card shows in full in its preview slot. */
+  approvalText(confirmation(view));
 const note = (view: { element: HTMLElement }) =>
-  confirmation(view)?.querySelector('[slot="preview"]')?.textContent ?? "";
+  confirmation(view)?.querySelector('[class="confirmation-note"]')
+    ?.textContent ?? "";
 const focused = () => document.activeElement?.textContent?.trim();
 
 test("an unparsed workflow asks before replay even with no detected calls", async () => {
@@ -1483,9 +1482,7 @@ for (const [remembered, changed] of [
     });
     try {
       await view.click("Run live");
-      expect(view.element.querySelectorAll("paui-approval-card")).toHaveLength(
-        1,
-      );
+      expect(view.element.querySelectorAll(".confirmation")).toHaveLength(1);
       const shown = request(view);
       expect(shown?.details[0]).toEqual({
         label: "Agents",
@@ -1761,7 +1758,7 @@ test("a workflow whose file is gone shows only its runs, and its run says why it
   const view = await mount(w.services, [summary]);
   try {
     expect(w.sent("describe")).toHaveLength(0);
-    expect(view.element.querySelector("paui-compact-tabs")).toBeNull();
+    expect(view.element.querySelector(".panel-tabs")).toBeNull();
     expect(view.text()).toContain(
       "This workflow's file is no longer in this workspace, so it cannot be run. Its past runs are kept.",
     );

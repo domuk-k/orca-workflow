@@ -1,13 +1,5 @@
 import { ChevronRight, Play, RefreshCw } from "lucide-react";
-import {
-  createElement,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import "../vendor/plain-agent-ui/paui-approval-card.js";
-import "../vendor/plain-agent-ui/paui-disclosure.js";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type {
   WorkflowCatalog,
   WorkflowEntry,
@@ -24,10 +16,11 @@ import type {
 import { Button } from "../vendor/shadcn/button";
 import { Textarea } from "../vendor/shadcn/textarea";
 import {
+  Confirmation,
   Empty,
+  FilePreview,
   formatRunTime,
   Loading,
-  PlainAgentElement,
   Tabs,
 } from "./panel-parts";
 import { queryCache, useQuery } from "./query";
@@ -51,7 +44,6 @@ import {
 import type { CopyText, OpenLink } from "./workflow-run-view";
 import {
   FlowView,
-  focusOnMount,
   Mark,
   modeWord,
   RunControls,
@@ -318,27 +310,20 @@ export function WorkflowList({
           )}
         </>
       )}
-      {gone.length > 0 &&
-        createElement(
-          "paui-disclosure",
-          {
-            expanded: unlistedOpen.expanded,
-            ref: (element: HTMLElement | null) => {
-              if (!element) return;
-              const toggle = (event: Event) => {
-                if (event instanceof CustomEvent)
-                  unlistedOpen.set(Boolean(event.detail?.expanded));
-              };
-              element.addEventListener("paui-toggle", toggle);
-              return () => element.removeEventListener("paui-toggle", toggle);
-            },
-          },
-          <span key="summary" slot="summary" className="muted">
+      {gone.length > 0 && (
+        <div className="unlisted">
+          <button
+            className="muted"
+            type="button"
+            aria-expanded={unlistedOpen.expanded}
+            onClick={() => unlistedOpen.set(!unlistedOpen.expanded)}
+          >
+            <ChevronRight aria-hidden="true" />
             No longer in this workspace · {gone.length}
-          </span>,
+          </button>
           <div
-            key="list"
             className="panel-list"
+            hidden={!unlistedOpen.expanded}
             aria-label="Unlisted workflows"
           >
             {gone.map((workflow) => (
@@ -358,8 +343,9 @@ export function WorkflowList({
                 <ChevronRight aria-hidden="true" />
               </button>
             ))}
-          </div>,
-        )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -690,15 +676,9 @@ export function WorkspaceWorkflowDetails({
     leftStep.current = undefined;
     const row =
       page === "run" && id !== undefined
-        ? Array.from(document.querySelectorAll("paui-step-list"))
-            .map((list) =>
-              (
-                list as HTMLElement & {
-                  stepControl(id: string): HTMLElement | null;
-                }
-              ).stepControl(id),
-            )
-            .find(Boolean)
+        ? Array.from(
+            document.querySelectorAll<HTMLButtonElement>("button[data-step]"),
+          ).find((button) => button.dataset.step === id)
         : undefined;
     (row ?? heading.current)?.focus();
   }, [page]);
@@ -815,11 +795,10 @@ export function WorkspaceWorkflowDetails({
           </Button>
           {saved && <span role="status">{saved}</span>}
         </div>
-        {/* Wrapped to the panel's width; the block's own button unwraps it. */}
-        <PlainAgentElement
-          name="paui-code-block"
-          attributes={{ wrap: true, lang: "en", label: file.filename }}
-          value={file.content}
+        <FilePreview
+          filename={file.filename}
+          content={file.content}
+          copyText={services.copyText}
         />
       </>
     );
@@ -1077,36 +1056,15 @@ export function WorkspaceWorkflowDetails({
           )}
           {notice && <p role="alert">{notice}</p>}
           {confirming ? (
-            <PlainAgentElement
-              name="paui-approval-card"
-              value={approval(confirming).request}
-              onEvent={{
-                type: "paui-approval-decision",
-                handle(event) {
-                  if (!(event instanceof CustomEvent)) return;
-                  decide(
-                    test.definition,
-                    confirming,
-                    event.detail?.decision === "approve",
-                  );
-                },
-              }}
-            >
-              <p slot="preview">{approval(confirming).note}</p>
-              {/* Our buttons in Affika's slots: the card wires them, and Cancel takes the focus. */}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                slot="deny"
-                ref={focusOnMount}
-              >
-                Cancel
-              </Button>
-              <Button type="button" size="sm" slot="approve">
-                {confirming.kind === "confirm-test" ? "Run test" : "Run live"}
-              </Button>
-            </PlainAgentElement>
+            <Confirmation
+              {...approval(confirming)}
+              action={
+                confirming.kind === "confirm-test" ? "Run test" : "Run live"
+              }
+              onDecision={(approved) =>
+                decide(test.definition, confirming, approved)
+              }
+            />
           ) : (
             <>
               <p className="muted panel-run-note">

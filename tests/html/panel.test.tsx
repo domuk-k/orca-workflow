@@ -172,24 +172,23 @@ test("a workspace workflow runs a test case with the inputs entered in its form"
     const tab = (label: string) =>
       act(async () =>
         Array.from(
-          element.querySelectorAll<HTMLButtonElement>(
-            "paui-compact-tabs button",
-          ),
+          element.querySelectorAll<HTMLButtonElement>(".panel-tabs button"),
         )
           .find((item) => item.textContent === label)
           ?.click(),
       );
-    expect(element.querySelector("paui-step-list")).toBeNull();
+    expect(element.querySelector(".step-list")).toBeNull();
     await tab("Progress");
-    const steps = element.querySelector("paui-step-list");
-    expect(Reflect.get(steps ?? {}, "steps")).toMatchObject([
-      {
-        id: "agent-1",
-        label: "Lead",
-        state: "done",
-        description: "206.5K in (151.8K cached) · 1.3K out",
-      },
-    ]);
+    const steps = element.querySelector(".step-list");
+    const lead = steps?.querySelector('[data-step="agent-1"]');
+    expect(lead?.querySelector(".step-name")?.textContent).toBe("Lead");
+    expect(lead?.querySelector(".step-main small")?.textContent).toBe(
+      "206.5K in (151.8K cached) · 1.3K out",
+    );
+    expect(lead?.querySelector(".step-badge")).toBeNull();
+    expect(steps?.querySelector('[role="status"]')?.textContent).toBe(
+      "Lead: Done",
+    );
     await tab("Result");
     await act(async () =>
       element
@@ -203,18 +202,10 @@ test("a workspace workflow runs a test case with the inputs entered in its form"
     await act(async () => button("← harness-shorts").click());
     await act(async () => button("Run live").click());
     expect(starts()).toHaveLength(1);
-    const approval = element.querySelector("paui-approval-card");
-    expect(Reflect.get(approval ?? {}, "request")).toMatchObject({
-      title: "Run live",
-    });
-    // happy-dom does not send a slotted button's click through its slot; Ctrl+Enter is the card's.
+    const approval = element.querySelector(".confirmation");
+    expect(approval?.querySelector("h3")?.textContent).toBe("Run live");
     await act(async () =>
-      approval?.shadowRoot?.dispatchEvent(
-        new window.KeyboardEvent("keydown", {
-          key: "Enter",
-          ctrlKey: true,
-        }) as unknown as Event,
-      ),
+      approval?.querySelector<HTMLButtonElement>("button:last-child")?.click(),
     );
     expect(starts().at(-1)).toMatchObject({
       mode: "live",
@@ -275,9 +266,7 @@ test("a run screen stays through workspace events that do not change the focused
     );
     await act(async () =>
       Array.from(
-        ui.element.querySelectorAll<HTMLButtonElement>(
-          "paui-compact-tabs button",
-        ),
+        ui.element.querySelectorAll<HTMLButtonElement>(".panel-tabs button"),
       )
         .find((item) => item.textContent?.startsWith("History"))
         ?.click(),
@@ -415,15 +404,10 @@ async function openWorkflow(ui: Awaited<ReturnType<typeof mount>>) {
 }
 
 const card = (ui: { element: HTMLElement }) =>
-  ui.element.querySelector('[aria-label="Inputs"] paui-approval-card');
+  ui.element.querySelector('[aria-label="Inputs"] .confirmation');
 const approveCard = (ui: { element: HTMLElement }) =>
   act(async () =>
-    card(ui)?.shadowRoot?.dispatchEvent(
-      new window.KeyboardEvent("keydown", {
-        key: "Enter",
-        ctrlKey: true,
-      }) as unknown as Event,
-    ),
+    card(ui)?.querySelector<HTMLButtonElement>("button:last-child")?.click(),
   );
 
 test("an approved revision is remembered per workspace in the plugin's storage", async () => {
@@ -538,7 +522,7 @@ test("home shows no entry for gone workflows when there are none", async () => {
   const ui = await mount(fake.catalog);
   try {
     expect(fake.asked()).toBe(1);
-    expect(ui.element.querySelector("paui-disclosure")).toBeNull();
+    expect(ui.element.querySelector(".unlisted")).toBeNull();
   } finally {
     await ui.close();
   }
@@ -562,22 +546,26 @@ test("home lists gone workflows folded under the list, asked once, and opens one
   ]);
   const ui = await mount(fake.catalog);
   try {
-    const entry = ui.element.querySelector("paui-disclosure");
+    const entry = ui.element.querySelector(".unlisted");
     expect(entry?.textContent).toBe(
       "No longer in this workspace · 1reference-survey2 runs",
     );
-    expect(Reflect.get(entry ?? {}, "expanded")).toBe(false);
+    expect(entry?.querySelector("button")?.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
     await act(() => Bun.sleep(1200));
     expect(fake.asked()).toBe(1);
     await act(async () => {
-      entry?.shadowRoot?.querySelector("button")?.click();
+      entry?.querySelector("button")?.click();
     });
-    expect(Reflect.get(entry ?? {}, "expanded")).toBe(true);
+    expect(entry?.querySelector("button")?.getAttribute("aria-expanded")).toBe(
+      "true",
+    );
     await act(async () => ui.button("reference-survey2 runs").click());
     expect(ui.element.querySelector("h1")?.textContent).toBe(
       "reference-survey",
     );
-    expect(ui.element.querySelector("paui-compact-tabs")).toBeNull();
+    expect(ui.element.querySelector(".panel-tabs")).toBeNull();
     expect(
       ui.element.querySelectorAll('[aria-label="Runs"] button'),
     ).toHaveLength(2);
@@ -586,11 +574,10 @@ test("home lists gone workflows folded under the list, asked once, and opens one
     // Coming back loads the list again, and the entry stays unfolded.
     expect(fake.asked()).toBe(2);
     expect(
-      Reflect.get(
-        ui.element.querySelector("paui-disclosure") ?? {},
-        "expanded",
-      ),
-    ).toBe(true);
+      ui.element
+        .querySelector(".unlisted button")
+        ?.getAttribute("aria-expanded"),
+    ).toBe("true");
   } finally {
     await ui.close();
   }

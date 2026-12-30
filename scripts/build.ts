@@ -41,17 +41,6 @@ function verifyHash(path: string, expected: string) {
   )
     throw new Error(`Vendored asset changed: ${path}`);
 }
-const plainAgentUi = z
-  .object({
-    files: z.array(z.object({ path: z.string(), sha256: z.string() })),
-  })
-  .parse(
-    JSON.parse(
-      readFileSync("plugin/vendor/plain-agent-ui/SOURCE.json", "utf8"),
-    ),
-  );
-for (const file of plainAgentUi.files)
-  verifyHash(`plugin/vendor/plain-agent-ui/${file.path}`, file.sha256);
 for (const file of shadcn.files) {
   const path = `plugin/vendor/shadcn/${file.snapshot}`;
   verifyHash(path, file.jsonSha256);
@@ -163,8 +152,8 @@ copyFileSync(
 );
 copyFileSync("plugin/src/panel.html", "plugin/dist/panel.html");
 copyFileSync(
-  "plugin/vendor/plain-agent-ui/LICENSE",
-  "plugin/dist/PLAIN-AGENT-UI-LICENSE.txt",
+  "plugin/assets/LOBE-ICONS-LICENSE.txt",
+  "plugin/dist/LOBE-ICONS-LICENSE.txt",
 );
 const notices = [
   "react",
@@ -195,7 +184,7 @@ const notices = [
 writeFileSync("plugin/dist/THIRD-PARTY-LICENSES.txt", notices.join("\n\n"));
 const report = verifyPluginPackage("plugin");
 const expectedDistFiles = [
-  "PLAIN-AGENT-UI-LICENSE.txt",
+  "LOBE-ICONS-LICENSE.txt",
   "SHADCN-LICENSE.txt",
   "SHADCN-SOURCE.json",
   "THIRD-PARTY-LICENSES.txt",
