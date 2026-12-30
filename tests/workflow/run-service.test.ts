@@ -242,13 +242,21 @@ test("a result over the definition cap comes back whole, and one over the previe
     script: `export const meta = { name: "big" };
 return { deliverables: [
   { filename: "big.md", markdown: "가".repeat(100_000) + "\\n" },
-  { filename: "huge.md", markdown: "x".repeat(1_100_000) },
+  { filename: "huge.md", markdown: "x".repeat(17_000_000)+"needle" },
 ] };
 `,
   });
   writeFileSync(
     join(w.repo, ".odw", "tests", "pair.json"),
-    JSON.stringify({ cases: [{ name: "none", replies: [] }] }),
+    JSON.stringify({
+      cases: [
+        {
+          name: "none",
+          replies: [],
+          expect: { files: { "huge.md": ["needle"] } },
+        },
+      ],
+    }),
   );
   const described = definition(
     await w.call({ kind: "describe", workflowId: PAIR_ID }),
@@ -264,6 +272,7 @@ return { deliverables: [
   });
   const done = await settled(w, runId);
   expect(done.state).toBe("passed");
+  expect(done.test).toEqual({ passed: true });
   expect(done.files).toEqual([
     {
       filename: "big.md",
@@ -274,13 +283,13 @@ return { deliverables: [
     {
       filename: "huge.md",
       format: "markdown",
-      size: 1_100_000,
+      size: 17_000_006,
       omitted: "too-large",
     },
   ]);
 }, 30_000);
 
-test("a replay reads a case's expect and leaves judging it to workflow-test", async () => {
+test("a replay reports a mismatched expectation separately from the successful run", async () => {
   const w = world({ orca: false });
   writeFileSync(
     join(w.repo, ".odw", "tests", "pair.json"),
@@ -304,7 +313,14 @@ test("a replay reads a case's expect and leaves judging it to workflow-test", as
     mode: "replay",
     caseName: "by design",
   });
-  expect((await settled(w, runId)).state).toBe("passed");
+  const checked = await settled(w, runId);
+  expect(checked.state).toBe("passed");
+  expect(checked.test?.passed).toBe(false);
+  expect(checked.test?.message).toContain("never happens");
+  const history = definition(
+    await w.call({ kind: "describe", workflowId: PAIR_ID }),
+  );
+  expect(history.recent[0]?.test).toEqual(checked.test);
 }, 30_000);
 
 test("a live run on the fake passes, keeps its workspace, and clean removes it for good", async () => {
@@ -543,6 +559,68 @@ test("a resume after the panel removed the workspace is refused with its own rea
   expect(done.state).toBe("passed");
   // The removal covered the first workspace; the one made after it is kept.
   expect(done.workspace?.state).toBe("kept");
+}, 30_000);
+
+test("cleanup keeps its run interrupted and excludes stop, another cleanup and resume", async () => {
+  const w = world();
+  const { runId, path, fake } = await interruptedWithoutWorkspace(w);
+  const request = { workflowId: PAIR_ID, runId, force: true };
+  const paused = join(w.root, "paused");
+  const release = join(w.root, "release");
+  writeFileSync(
+    join(w.root, "git"),
+    `#!/bin/sh
+if [ "$3" = "status" ]; then
+  touch "${paused}"
+  for i in $(seq 1 300); do test -e "${release}" && exit 0; sleep 0.02; done
+fi
+`,
+    { mode: 0o755 },
+  );
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${w.root}:${oldPath}`;
+  const cleaning = w.call({ kind: "clean", ...request });
+  process.env.PATH = oldPath;
+  const spawned = w.spawns.calls;
+  const journal = await journalBytes(w, runId);
+  const stopped = { count: 0 };
+  const signal = () => stopped.count++;
+  process.on("SIGTERM", signal);
+  let cleaned: WorkflowRunReply | undefined;
+  try {
+    await until(() => existsSync(paused));
+    const resume = await w.call({ kind: "resume", ...request });
+    expect(resume.kind).toBe("unavailable");
+    expect(w.spawns.calls).toBe(spawned);
+    const during = await inspect(w, runId);
+    expect(during.engine).toBe("interrupted");
+    expect(during.resume).toEqual({
+      possible: false,
+      reason:
+        "This run's workspace is being removed. Try again when cleanup finishes.",
+    });
+    expect(resume).toEqual({
+      kind: "unavailable",
+      message: during.resume.reason as string,
+    });
+    expect((await w.call({ kind: "clean", ...request })).kind).toBe(
+      "unavailable",
+    );
+    await w.call({ kind: "stop", workflowId: PAIR_ID, runId });
+    await Bun.sleep(10);
+    expect(stopped.count).toBe(0);
+    expect(existsSync(path)).toBe(true);
+  } finally {
+    process.off("SIGTERM", signal);
+    writeFileSync(release, "");
+    cleaned = await cleaning;
+  }
+  expect(run(cleaned).workspace?.state).toBe("removed");
+  expect(run(cleaned).resume.forcible).toBe(true);
+  expect(await journalBytes(w, runId)).toBe(journal);
+  expect(
+    fake.calls().filter((c) => c.argv.slice(0, 2).join(" ") === "worktree rm"),
+  ).toHaveLength(1);
 }, 30_000);
 
 test("force does not resume a run refused for another reason", async () => {
@@ -839,8 +917,7 @@ return { deliverables: [
 ] };
 `;
 
-/** A replay of `script` (as pair.js) that has ended. */
-async function replayed(w: World) {
+async function startReplay(w: World) {
   writeFileSync(
     join(w.repo, ".odw", "tests", "pair.json"),
     JSON.stringify({ cases: [{ name: "none", replies: [] }] }),
@@ -857,9 +934,35 @@ async function replayed(w: World) {
     mode: "replay",
     caseName: "none",
   });
+  return runId;
+}
+
+/** A replay of `script` (as pair.js) that has ended. */
+async function replayed(w: World) {
+  const runId = await startReplay(w);
   expect((await settled(w, runId)).state).toBe("passed");
   return runId;
 }
+
+test("result filenames that differ only by case are refused before either file is declared", async () => {
+  const w = world({
+    orca: false,
+    script: `export const meta = { name: "collision" };
+return { deliverables: [
+  { filename: "Report.md", markdown: "first" },
+  { filename: "report.MD", markdown: "second" },
+] };
+`,
+  });
+  const runId = await startReplay(w);
+  const done = await settled(w, runId);
+  expect(done.state).toBe("failed");
+  expect(done.record.failure).toContain("filenames repeat (ignoring case)");
+  expect(done.files).toEqual([]);
+  expect(
+    readJournal(folderOf(w, runId)).some((e) => e.type === "result.declared"),
+  ).toBe(false);
+}, 30_000);
 function exported(reply: WorkflowRunReply) {
   if (reply.kind !== "exported")
     throw new Error(`not exported: ${JSON.stringify(reply)}`);

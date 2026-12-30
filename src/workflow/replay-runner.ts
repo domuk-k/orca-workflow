@@ -22,7 +22,7 @@ type ReplyEntry = z.infer<typeof ReplyEntry>;
 
 /**
  * What `workflow-test` checks beyond the run passing: strings each named result file holds, or
- * text the failure of a run that must fail holds. The panel's replay reads it and ignores it.
+ * text the failure of a run that must fail holds. The CLI and panel check the same expectations.
  */
 const CaseExpect = z
   .object({

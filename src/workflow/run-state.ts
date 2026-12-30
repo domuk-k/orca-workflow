@@ -79,11 +79,12 @@ export function readRunState(directory: string): RunState {
     throw new Error(noJournal(directory));
   const entries = readJournal(directory);
   const lock = join(directory, JOURNAL_LOCK);
-  // A live pid in the lock is taken as the engine. If that engine died and the system gave its pid
+  // An engine's pid in the lock is taken as the engine. If it died and the system gave its pid
   // to another process, this says "running" until that process ends; the lock rule has the same
   // blind spot, so a resume would be refused the same way. A lock that names no process counts as
   // held too, with no pid: the same rule `takeLock` refuses by.
   const held = lockHeld(lock);
+  const engine = held?.kind === "engine" ? held : undefined;
   const lastEnd = entries.map((e) => e.type).lastIndexOf("run.ended");
   const ended =
     lastEnd >= 0 &&
@@ -93,8 +94,8 @@ export function readRunState(directory: string): RunState {
   const unforced = reason ? undefined : workspaceResumeRefusal(workspace);
   return {
     record: projectRecord(entries, directory),
-    engine: held ? "running" : ended ? "ended" : "interrupted",
-    ...(held?.pid !== undefined ? { pid: held.pid } : {}),
+    engine: engine ? "running" : ended ? "ended" : "interrupted",
+    ...(engine?.pid !== undefined ? { pid: engine.pid } : {}),
     lastWrittenAt: entries.at(-1)?.at ?? 0,
     resume: reason
       ? { possible: false, reason }

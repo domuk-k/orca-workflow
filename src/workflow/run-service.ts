@@ -15,7 +15,14 @@ import type {
   WorkflowRunRequest,
   WorkflowRunSummary,
 } from "../contracts/workflow-run";
-import { JOURNAL_LOCK, lockHeld, readJournal } from "./journal";
+import { examples } from "./bundled-examples";
+import {
+  JOURNAL_LOCK,
+  JournalRefused,
+  lockHeld,
+  readJournal,
+  takeLock,
+} from "./journal";
 import { readMeta } from "./meta-literal";
 import { FixtureSchema } from "./replay-runner";
 import {
@@ -34,7 +41,11 @@ import {
   workflowsStartedIn,
   writeLaunch,
 } from "./run-store";
-import { groupName, removeRunWorkspace } from "./run-workspace";
+import {
+  groupName,
+  RUNNING_CLEAN_REFUSAL,
+  removeRunWorkspace,
+} from "./run-workspace";
 import { readWorkflowFile } from "./workflow-file";
 
 /** Everything about where the service runs. Tests give their own `spawnEngine`. */
@@ -97,6 +108,8 @@ async function handle(
   if (request.kind === "inspect") return view(folder, gone);
   if (request.kind === "export")
     return exportRun(folder, workspace, request.workflowId);
+  if (request.kind === "clean")
+    return clean(folder, request.force ?? false, gone);
   const state = readRunState(folder);
   if (request.kind === "stop") {
     // The engine turns the signal into an abort and writes `stop.requested` itself.
@@ -104,21 +117,18 @@ async function handle(
       process.kill(state.pid, "SIGTERM");
     return view(folder, gone);
   }
-  if (request.kind === "resume") {
-    const resume = resumeOf(state, gone);
-    const force = request.force === true && resume.forcible === true;
-    if (!resume.possible && !force)
-      throw new Unavailable(resume.reason ?? "This run cannot resume.");
-    const before = engineStarts(folder);
-    const exited = watch(
-      context.spawnEngine(folder, force ? { force } : undefined),
-    );
-    // Two resumes at once each start an engine; the journal lock lets one take the run, and both
-    // replies then show it.
-    await settle(folder, () => engineStarts(folder) > before, exited);
-    return view(folder);
-  }
-  return clean(folder, request.force ?? false, gone);
+  const resume = resumeOf(state, gone);
+  const force = request.force === true && resume.forcible === true;
+  if (!resume.possible && !force)
+    throw new Unavailable(resume.reason ?? "This run cannot resume.");
+  const before = engineStarts(folder);
+  const exited = watch(
+    context.spawnEngine(folder, force ? { force } : undefined),
+  );
+  // Two resumes at once each start an engine; the journal lock lets one take the run, and both
+  // replies then show it.
+  await settle(folder, () => engineStarts(folder) > before, exited);
+  return view(folder);
 }
 
 /** Whether the run can resume, as the panel is told and a resume decides. */
@@ -392,8 +402,10 @@ const liveBusy = (runId: string) =>
   `Run ${runId} of this workflow is still running live. Stop it or wait for it to end.`;
 
 function summary(launch: Launch, state: RunState): WorkflowRunSummary {
+  const test = state.record.test;
   return {
     id: state.record.id,
+    ...(test ? { test } : {}),
     mode: launch.mode,
     ...(launch.caseName !== undefined ? { caseName: launch.caseName } : {}),
     createdAt: launch.createdAt,
@@ -460,13 +472,30 @@ async function clean(
   const launch = readLaunch(folder);
   if (launch.mode !== "live")
     throw new Unavailable("This run left no workspace to remove.");
-  const removal = await removeRunWorkspace(folder, readRunState(folder), {
-    // The same CLI the run used, so a later install elsewhere does not matter.
-    orca: launch.orca,
-    repo: launch.workspace,
-    force,
-  });
-  if ("refused" in removal) throw new Unavailable(removal.refused);
+  const lock = join(folder, JOURNAL_LOCK);
+  let release: () => void;
+  try {
+    release = takeLock(lock, "cleanup");
+  } catch (error) {
+    if (error instanceof JournalRefused)
+      throw new Unavailable(
+        lockHeld(lock)?.kind === "engine"
+          ? RUNNING_CLEAN_REFUSAL
+          : error.message,
+      );
+    throw error;
+  }
+  try {
+    const removal = await removeRunWorkspace(folder, readRunState(folder), {
+      // The same CLI the run used, so a later install elsewhere does not matter.
+      orca: launch.orca,
+      repo: launch.workspace,
+      force,
+    });
+    if ("refused" in removal) throw new Unavailable(removal.refused);
+  } finally {
+    release();
+  }
   return view(folder, gone);
 }
 
@@ -522,6 +551,10 @@ function resolveWorkflow(workspace: string, workflowId: string) {
 
 /** The script a workflow id names, when it is a regular file where the catalog would list it. */
 function workflowScript(workspace: string, workflowId: string) {
+  if (workflowId.startsWith("example:")) {
+    const path = examples.find((item) => item.id === workflowId)?.path;
+    return path && existsSync(path) ? path : undefined;
+  }
   if (!workflowId.startsWith("workspace:")) return undefined;
   const script = normalize(
     join(workspace, workflowId.slice("workspace:".length)),

@@ -84,6 +84,7 @@ async function run(
     runId?: string;
     signal?: AbortSignal;
     exec?: RunCommand;
+    fetch?: typeof fetch;
   } = {},
 ) {
   const records: RunRecord[] = [];
@@ -98,6 +99,7 @@ async function run(
     signal: extra.signal ?? new AbortController().signal,
     onRecord: (r) => records.push(r),
     exec: extra.exec,
+    fetch: extra.fetch,
   });
   const steps = record.phases.flatMap((p) => p.steps);
   return { record, records, steps, directory };
@@ -351,6 +353,90 @@ return { deliverables: [{ filename: "../escape.md", markdown: "x" }] };
     expect(record.files).toEqual([]);
     expect(existsSync(join(directory, "escape.md"))).toBe(false);
     expect(existsSync(join(directory, "files"))).toBe(false);
+  });
+
+  test("stopping a run aborts fetch and finishes even if the fetch is still pending", async () => {
+    const controller = new AbortController();
+    const response = Promise.withResolvers<Response>();
+    let signal: AbortSignal | null | undefined;
+    const file = script(`export const meta = { name: "t" };
+await fetch("https://example.invalid/");
+await agent("after", { label: "after" });
+`);
+    const { requests, runner } = recorded(replies({}));
+    const pending = run(file, runner, {
+      signal: controller.signal,
+      fetch: ((_input, init) => {
+        signal = init?.signal;
+        controller.abort();
+        return response.promise;
+      }) as typeof fetch,
+    });
+    const finished = await Promise.race([
+      pending,
+      Bun.sleep(100).then(() => undefined),
+    ]);
+    response.resolve(new Response("ok"));
+    await pending;
+    expect(finished?.record.state).toBe("stopped");
+    expect(signal?.aborted).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  test.each([
+    ["Request", "new Request(url, { signal: caller.signal })"],
+    [
+      "init",
+      "new Request(url, { signal: new AbortController().signal }), { signal: caller.signal }",
+    ],
+  ])(
+    "fetch preserves the caller's abort signal from %s",
+    async (_source, fetchArgs) => {
+      const controller = new AbortController();
+      const file = script(`export const meta = { name: "t" };
+const caller = new AbortController();
+const url = "https://example.invalid/";
+queueMicrotask(() => caller.abort(new Error("fetch timeout")));
+try { await fetch(${fetchArgs}); }
+catch (error) { return error.message; }
+`);
+      let fetchSignal: AbortSignal | null | undefined;
+      const { record, directory } = await run(file, replies({}), {
+        signal: controller.signal,
+        fetch: (async (input, init) => {
+          fetchSignal =
+            init?.signal ?? (input instanceof Request ? input.signal : null);
+          await Promise.resolve();
+          if (fetchSignal?.aborted) throw fetchSignal.reason;
+          return new Response("ok");
+        }) as typeof fetch,
+      });
+      expect(fetchSignal?.reason).toEqual(new Error("fetch timeout"));
+      expect(controller.signal.aborted).toBe(false);
+      expect(record.state).toBe("passed");
+      expect(
+        JSON.parse(
+          readFileSync(join(directory, "files/workflow-result.json"), "utf8"),
+        ),
+      ).toBe("fetch timeout");
+    },
+  );
+
+  test("fetch keeps inherited and non-enumerable request options", async () => {
+    const file = script(`export const meta = { name: "t" };
+const init = Object.create({ method: "POST" }, { body: { value: "payload" } });
+await fetch("https://example.invalid/", init);
+`);
+    let received: [string, string] | undefined;
+    const { record } = await run(file, replies({}), {
+      fetch: (async (input, init) => {
+        const request = new Request(input, init);
+        received = [request.method, await request.text()];
+        return new Response("ok");
+      }) as typeof fetch,
+    });
+    expect(record.state).toBe("passed");
+    expect(received).toEqual(["POST", "payload"]);
   });
 
   test("exec resolves to its result on success and on a non-zero exit", async () => {

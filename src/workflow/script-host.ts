@@ -41,6 +41,7 @@ import {
   type WorkflowHost,
   type WorkflowMeta,
 } from "./script-api";
+import { type Expectation, unmetExpectations } from "./test-verdict";
 import { writeDurably } from "./workflow-file";
 
 export type RunCommand = (
@@ -52,6 +53,7 @@ export type RunCommand = (
 export type RunLimits = { agentCalls: number; concurrentAgents: number };
 
 type HostOptions = {
+  expectation?: Expectation;
   /** Made once per engine process, over the notes earlier processes of this run wrote. */
   runner: (notebook: RunnerNotebook) => AgentRunner;
   signal: AbortSignal;
@@ -290,6 +292,26 @@ async function execute(
       if (step) step.ended = e;
     }
   }
+  const callLimitFailure = `This run is limited to ${limits.agentCalls} agent calls, so this one was not started.`;
+  const admitted = new Set<string>();
+  const legacyPending = new Set<string>();
+  const runnerRequests = new Set(
+    entries.flatMap((e) =>
+      e.type === "runner.note" ? [e.note.requestId] : [],
+    ),
+  );
+  for (const [id, step] of past) {
+    if (step.started.kind !== "agent") continue;
+    if (
+      step.attached ||
+      step.started.admission === "admitted" ||
+      (step.ended && step.ended.failure !== callLimitFailure) ||
+      runnerRequests.has(requestId(run.runId, id))
+    )
+      admitted.add(id);
+    else if (!step.ended && step.started.admission === undefined)
+      legacyPending.add(id);
+  }
   const has = <T extends JournalEntry["type"]>(
     type: T,
     match: (e: Entry<T>) => boolean = () => true,
@@ -297,6 +319,7 @@ async function execute(
   const noteStop = () => {
     if (!has("stop.requested")) write({ type: "stop.requested" });
   };
+  let files: ResultFile[] = [];
   const end = (
     end: Omit<JournalEvent & { type: "run.ended" }, "type" | "files"> & {
       files?: string[];
@@ -310,7 +333,19 @@ async function execute(
         when: "after",
         status: workspaceStatus(workspace),
       });
-    write({ type: "run.ended", ...end, files: end.files ?? [] });
+    const outcome = { ...end, files: end.files ?? [] };
+    // Check the bytes the script returned once. Later edits to an exported or stored file cannot change a test result.
+    if (run.expectation && (end.state === "passed" || end.state === "failed")) {
+      const [failure] = unmetExpectations(
+        outcome,
+        run.expectation,
+        (name) => files.find((file) => file.filename === name)?.content ?? "",
+      );
+      outcome.test = failure
+        ? { passed: false, message: failure.trim().slice(0, 500) }
+        : { passed: true };
+    }
+    write({ type: "run.ended", ...outcome });
     return record();
   };
   // A step whose last end is `unknown` may still be running, and its report is not collected. Such
@@ -328,6 +363,7 @@ async function execute(
     });
   };
 
+  let onAbort: (() => void) | undefined;
   try {
     // `before` is read once, before the script's first host call. An engine resuming a run that
     // already made one, or a run accepted by an engine that did not compare, reads none: it would
@@ -356,17 +392,16 @@ async function execute(
         failure: `The input does not match meta.input: ${issues(input.error)}`,
       });
 
-    // A start in flight is abandoned only after the stop is on disk, so "write it first" holds for
-    // the runner's own reaction to the stop too.
-    const starts = new AbortController();
+    // In-flight starts and fetches are canceled only after the stop is on disk.
+    const stopping = new AbortController();
     const aborted = new Promise<void>((done) => {
-      const onAbort = () => {
+      onAbort = () => {
         try {
           noteStop();
         } catch {
           // The journal is broken; every later write fails the run with that error.
         } finally {
-          starts.abort();
+          stopping.abort();
           done();
         }
       };
@@ -397,6 +432,7 @@ async function execute(
       title: string,
       group?: string,
       request?: string,
+      admission?: Entry<"step.started">["admission"],
     ) =>
       write({
         type: "step.started",
@@ -406,9 +442,9 @@ async function execute(
         phase: phase ?? DEFAULT_PHASE,
         ...(group ? { group } : {}),
         ...(request ? { request } : {}),
+        ...(admission ? { admission } : {}),
       });
 
-    let agentCalls = 0;
     let active = 0;
     const queue: (() => void)[] = [];
     const slot = async () => {
@@ -440,12 +476,12 @@ async function execute(
     const text = (value: unknown) =>
       value === undefined ? undefined : String(value);
 
+    let replayCalls = 0;
     const agent = async (prompt: string, opts: AgentOptions = {}) => {
       const title = text(opts.label) ?? "agent";
       const { id, group } = position();
       guard();
-      // Every call counts, replayed or fresh, once per pass of the script.
-      agentCalls += 1;
+      replayCalls += 1;
       const request: AgentRequest = {
         requestId: requestId(run.runId, id),
         title,
@@ -482,19 +518,33 @@ async function execute(
       // same request id, which the runner makes safe.
       if (before?.ended && before.ended.state !== "unknown")
         return answer(title, before.ended, opts.schema);
-      // Refused as a failed step, so the record says the limit is why; nothing is started.
-      if (agentCalls > limits.agentCalls) {
-        const failure = `This run is limited to ${limits.agentCalls} agent calls, so this one was not started.`;
-        if (!before) started(id, "agent", title, group, digest);
+      const overLimit = () => {
+        if (!before) started(id, "agent", title, group, digest, "refused");
+        const failure = callLimitFailure;
         write({ type: "step.ended", id, state: "failed", failure });
         return answer(title, { state: "failed", failure }, opts.schema);
-      }
+      };
+      // The old host wrote refusals before awaiting any slots. A crash between the two
+      // writes left no way to tell that intent from a start that had yet to reach the runner.
+      // Only those ambiguous old intents fall back to the old replay order.
+      if (
+        legacyPending.has(id) &&
+        replayCalls <= limits.agentCalls &&
+        admitted.size < limits.agentCalls
+      )
+        admitted.add(id);
+      if (before ? !admitted.has(id) : admitted.size >= limits.agentCalls)
+        return overLimit();
 
       await slot();
       let result: AgentResult;
       try {
         guard();
-        if (!before) started(id, "agent", title, group, digest);
+        if (!before) {
+          if (admitted.size >= limits.agentCalls) return overLimit();
+          started(id, "agent", title, group, digest, "admitted");
+          admitted.add(id);
+        }
         result = await follow(id, request, before?.attached?.handle);
       } finally {
         free();
@@ -539,7 +589,7 @@ async function execute(
     ): Promise<AgentResult> => {
       try {
         if (!handle) {
-          const launched = await runner.start(request, starts.signal);
+          const launched = await runner.start(request, stopping.signal);
           write({
             type: "step.attached",
             id,
@@ -661,13 +711,32 @@ async function execute(
       },
       log: (line) => run.onLog?.(String(line)),
       exec: tracked(exec),
-      fetch: ((...request: Parameters<typeof fetch>) => {
+      fetch: (async (...[input, init]: Parameters<typeof fetch>) => {
+        guard();
         external("fetch");
-        return fetchOf(...request);
+        const callerSignal =
+          init?.signal === undefined && input instanceof Request
+            ? input.signal
+            : init?.signal;
+        const fetchSignal = callerSignal
+          ? AbortSignal.any([stopping.signal, callerSignal])
+          : stopping.signal;
+        const fetchInit = Object.create(
+          init ? Object.getPrototypeOf(init) : null,
+          {
+            ...(init ? Object.getOwnPropertyDescriptors(init) : {}),
+            signal: { value: fetchSignal, enumerable: true },
+          },
+        );
+        const response = await Promise.race([
+          fetchOf(input, fetchInit),
+          aborted,
+        ]);
+        if (response === undefined) throw new RunStopped();
+        return response;
       }) as typeof fetch,
     };
 
-    let files: ResultFile[] = [];
     let thrown: string | undefined;
     try {
       files = resultFiles(await scopes.run(root, () => workflow.run(host)));
@@ -695,6 +764,7 @@ async function execute(
     writeResultFiles(directory, files);
     return end({ state: "passed", files: files.map((f) => f.filename) });
   } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
     await runner.close();
   }
 }

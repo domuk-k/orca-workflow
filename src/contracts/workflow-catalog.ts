@@ -37,6 +37,7 @@ export const MAX_WORKFLOW_ENTRIES = 40;
 
 export const WorkflowCatalogSchema = z.object({
   entries: z.array(WorkflowEntrySchema).max(MAX_WORKFLOW_ENTRIES),
+  examples: z.array(WorkflowEntrySchema).optional(),
   workspace: z.enum(["available", "unavailable", "incomplete"]),
   workspaceName: z.string().max(255).optional(),
 });

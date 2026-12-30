@@ -13,6 +13,7 @@ import { type Fixture, FixtureSchema, replayRunner } from "./replay-runner";
 import { driveRun } from "./run-engine";
 import { testFileOf } from "./run-service";
 import { resultFile } from "./run-store";
+import { unmetExpectations } from "./test-verdict";
 import { readWorkflowFile } from "./workflow-file";
 
 /** What one authoring command prints and exits with: 0 clean, 1 the file needs work, 2 usage. */
@@ -155,41 +156,22 @@ export async function testCommand(
         continue;
       }
       const { record } = driven;
+      const result = (name: string) => resultFile(directory, name);
+      const unmet = unmetExpectations(record, expected, (name) =>
+        readFileSync(result(name), "utf8"),
+      );
       if (expected?.fails !== undefined) {
-        const ended = `${record.state}${record.failure ? `: ${record.failure}` : ""}`;
-        if (
-          record.state === "failed" &&
-          record.failure?.includes(expected.fails)
-        ) {
+        if (unmet.length) lines.push(`fail ${testCase.name}`, ...unmet);
+        else {
           passed += 1;
           lines.push(
             `pass ${testCase.name}`,
             `  failed as expected: ${record.failure}`,
           );
-        } else
-          lines.push(
-            `fail ${testCase.name}`,
-            `  expected the run to fail with "${expected.fails}", but it ${record.state === "passed" ? "passed" : `ended ${ended}`}`,
-          );
+        }
         continue;
       }
       if (record.state === "passed") {
-        const result = (name: string) => resultFile(directory, name);
-        const unmet = Object.entries(expected?.files ?? {}).flatMap(
-          ([name, wanted]) => {
-            if (!record.files.includes(name))
-              return [
-                `  expected a result file ${name}, but the run wrote ${record.files.join(", ") || "none"}`,
-              ];
-            const content = readFileSync(result(name), "utf8");
-            return wanted
-              .filter((text) => !content.includes(text))
-              .map(
-                (text) =>
-                  `  expected ${name} to contain "${text}", but it does not`,
-              );
-          },
-        );
         if (unmet.length) lines.push(`fail ${testCase.name}`, ...unmet);
         else {
           passed += 1;
@@ -211,10 +193,7 @@ export async function testCommand(
             );
         continue;
       }
-      lines.push(
-        `fail ${testCase.name}`,
-        `  run ended ${record.state}${record.failure ? `: ${record.failure}` : ""}`,
-      );
+      lines.push(`fail ${testCase.name}`, ...unmet);
       for (const phase of record.phases)
         for (const step of phase.steps)
           if (step.state !== "done")

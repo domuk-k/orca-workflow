@@ -7,6 +7,7 @@ import {
   WorkflowCatalogSchema,
   type WorkflowEntry,
 } from "../contracts/workflow-catalog";
+import { examples } from "./bundled-examples";
 import { readMeta } from "./meta-literal";
 import { projectLevels } from "./run-service";
 import { readWorkflowFile } from "./workflow-file";
@@ -88,6 +89,31 @@ function inputField(name: string, raw: unknown, required: boolean) {
   };
 }
 
+function readEntry(
+  path: string,
+  entry: Pick<WorkflowEntry, "id" | "location" | "name" | "description">,
+): WorkflowEntry {
+  const meta = MetadataSchema.parse(readMeta(readWorkflowFile(path)).meta);
+  const input = InputSchema.safeParse(meta.input);
+  const required = new Set(input.data?.required);
+  const fields = Object.entries(input.data?.properties ?? {})
+    .slice(0, 32)
+    .map(([name, raw]) => inputField(name, raw, required.has(name)));
+  return {
+    ...entry,
+    name: meta.name.slice(0, 160),
+    description: meta.description.slice(0, 500),
+    input: meta.input === undefined ? "undeclared" : "preview_only",
+    fields,
+  };
+}
+
+export function bundledExamples(): WorkflowEntry[] {
+  return examples.map(({ path, id, name }) =>
+    readEntry(path, { id, location: name + ".js", name, description: "" }),
+  );
+}
+
 /** The workflows in `.odw/workflows` of the workspace and each of its project levels, read without running them. */
 export function listWorkflowDefinitions(
   workspacePath: string | null,
@@ -137,21 +163,7 @@ export function listWorkflowDefinitions(
         };
         try {
           if (!lstatSync(path).isFile()) continue;
-          const meta = MetadataSchema.parse(
-            readMeta(readWorkflowFile(path)).meta,
-          );
-          const input = InputSchema.safeParse(meta.input);
-          const required = new Set(input.data?.required);
-          const fields = Object.entries(input.data?.properties ?? {})
-            .slice(0, 32)
-            .map(([name, raw]) => inputField(name, raw, required.has(name)));
-          entries.push({
-            ...entry,
-            name: meta.name.slice(0, 160),
-            description: meta.description.slice(0, 500),
-            input: meta.input === undefined ? "undeclared" : "preview_only",
-            fields,
-          });
+          entries.push(readEntry(path, entry));
         } catch {
           entries.push({ ...entry, input: "unreadable", fields: [] });
         }

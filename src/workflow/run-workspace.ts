@@ -101,10 +101,12 @@ export function workspaceResumeRefusal(workspace: RunWorkspace | undefined) {
   return undefined;
 }
 
+export const RUNNING_CLEAN_REFUSAL =
+  "The run is still running. Stop it before removing its workspace.";
+
 /** Why a run's shared workspace may not be removed now, or undefined when it may. */
 function cleanRefusal(state: RunState, force: boolean) {
-  if (state.engine === "running")
-    return "The run is still running. Stop it before removing its workspace.";
+  if (state.engine === "running") return RUNNING_CLEAN_REFUSAL;
   if (state.engine === "interrupted" && !force)
     return "The run has not ended and can still be resumed. Removing its workspace needs force.";
   if (state.record.state === "unknown" && !force)
@@ -115,8 +117,8 @@ function cleanRefusal(state: RunState, force: boolean) {
 const ALREADY_GONE = "It was already gone; what it held is unknown.";
 
 /**
- * Removes the run's workspace through Orca and remembers that it did. Removing it again finds it
- * removed. After a crash between the two, or a removal in Orca itself, it finds the folder gone:
+ * With the run's lock held by the caller, removes the workspace through Orca and records the
+ * removal. A retry after a crash or a removal in Orca itself may find the folder already gone:
  * nothing is read from the missing folder, and the branch `worktree rm` left is still cleared.
  */
 export async function removeRunWorkspace(

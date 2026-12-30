@@ -78,8 +78,15 @@ export function orcaCandidates(given?: string): string[] {
   });
 }
 
+export function engineRuntime(execPath = process.execPath) {
+  return execPath.replace(
+    /\.app\/Contents\/Resources\/runtime\/bun-aot\/orca-runtime$/,
+    ".app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper",
+  );
+}
+
 /**
- * Starts the engine for one run folder: this process's own runtime on `cli`, detached with its
+ * Starts the engine for one run folder: a script runtime on `cli`, detached with its
  * output in the run's log, so it outlives whoever started it (docs/orca-cli/s4.md). It gets a small explicit
  * environment and nothing named ORCA_*. ELECTRON_RUN_AS_NODE makes Orca's helper binary plain
  * Node; the engine drops it before it runs anything. `orca` is a CLI this process was told to use,
@@ -104,7 +111,7 @@ export function spawnEngine(
   }
   const log = openSync(engineLog(folder), "a", 0o600);
   const child = spawn(
-    process.execPath,
+    engineRuntime(),
     [
       cli,
       "__workflow-engine",

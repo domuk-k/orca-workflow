@@ -63,6 +63,9 @@ export const RunRecordSchema = z.object({
   failure: z.string().optional(),
   // Names of the result files the script handed over.
   files: z.array(z.string()),
+  test: z
+    .object({ passed: z.boolean(), message: z.string().optional() })
+    .optional(),
   // What changed in the workspace the run was started from, by its git status read when the run
   // was accepted and again when it ended. `none`: no comparison is recorded, as for a run that has
   // not ended or one written before the engine compared. `failed`: a status could not be read.

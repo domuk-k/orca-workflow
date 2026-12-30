@@ -21,7 +21,7 @@ import type {
   StepRecord,
   WorkspaceChanges,
 } from "./record";
-import { UsageSchema } from "./record";
+import { RunRecordSchema, UsageSchema } from "./record";
 
 /**
  * A run's journal is the only original of what happened in it: `journal.ndjson` in the run's
@@ -33,7 +33,7 @@ import { UsageSchema } from "./record";
  * it is. So a newer engine writes a new version, and the reader for every older version stays.
  */
 export const JOURNAL_FILE = "journal.ndjson";
-/** Next to the journal; holds the pid of the engine process that has the run. */
+/** Next to the journal; held by the engine or by workspace cleanup. */
 export const JOURNAL_LOCK = "journal.lock";
 /**
  * The version this engine writes. Version 2 adds `workspace.status`. Every line carries the
@@ -85,6 +85,7 @@ const versionOne = <V extends number>(v: V) =>
       phase: z.string(),
       group: z.string().optional(),
       request: z.string().optional(),
+      admission: z.enum(["admitted", "refused"]).optional(),
     }),
     // Written as soon as the runner hands back a started agent.
     entry(v, "step.attached", {
@@ -127,6 +128,7 @@ const versionOne = <V extends number>(v: V) =>
       state: z.enum(["passed", "failed", "stopped", "unknown"]),
       failure: z.string().optional(),
       files: z.array(z.string()),
+      test: RunRecordSchema.shape.test,
     }),
   ] as const;
 
@@ -271,8 +273,11 @@ function parse(content: string, file: string) {
  * reader never sees an empty lock. A stale lock is replaced only by the one process that creates
  * a marker named after exactly that stale content; every other contender loses.
  */
-export function takeLock(path: string): () => void {
-  const mine = `${process.pid} ${randomUUID()}`;
+export function takeLock(
+  path: string,
+  kind: "engine" | "cleanup" = "engine",
+): () => void {
+  const mine = `${process.pid} ${randomUUID()}${kind === "cleanup" ? " cleanup" : ""}`;
   const temp = `${path}.${randomUUID()}.new`;
   writeFileSync(temp, mine);
   try {
@@ -321,20 +326,27 @@ function readLock(path: string) {
   }
 }
 
-/**
- * Who holds a lock with this content, with the words a taker is refused in, or undefined when the
- * lock is stale. Content that names no process is held: only a person can tell it is safe to drop.
- */
-function holder(path: string, content: string) {
-  const pid = /^(\d+)( \S+)?$/.exec(content)?.[1];
-  if (pid === undefined)
+type LockHolder =
+  | { kind: "engine"; pid?: number; refusal: string }
+  | { kind: "cleanup"; refusal: string };
+
+/** The lock's holder, or undefined for a stale lock. Malformed locks still exclude contenders. */
+function holder(path: string, content: string): LockHolder | undefined {
+  const match = /^(\d+)(?: \S+( cleanup)?)?$/.exec(content);
+  if (!match)
     return {
-      pid: undefined,
+      kind: "engine",
       refusal: `${path} does not name a process; if no engine runs this run, remove it`,
     };
-  return alive(Number(pid))
-    ? { pid: Number(pid), refusal: `${path} is held by process ${pid}` }
-    : undefined;
+  const pid = Number(match[1]);
+  if (!alive(pid)) return undefined;
+  if (match[2])
+    return {
+      kind: "cleanup",
+      refusal:
+        "This run's workspace is being removed. Try again when cleanup finishes.",
+    };
+  return { kind: "engine", pid, refusal: `${path} is held by process ${pid}` };
 }
 
 /** The live holder of a lock, as `takeLock` would see it, without trying to take it. */
@@ -393,6 +405,7 @@ export function projectRecord(
       after = undefined;
       delete record.endedAt;
       delete record.failure;
+      delete record.test;
     } else if (e.type === "workspace.status") {
       if (e.when === "before") before ??= e.status;
       else after = e.status;
@@ -428,10 +441,14 @@ export function projectRecord(
         endedAt: e.at,
       });
     } else if (e.type === "run.ended")
-      Object.assign(record, defined({ state: e.state, failure: e.failure }), {
-        files: e.files,
-        endedAt: e.at,
-      });
+      Object.assign(
+        record,
+        defined({ state: e.state, failure: e.failure, test: e.test }),
+        {
+          files: e.files,
+          endedAt: e.at,
+        },
+      );
   }
   record.workspaceChanges = compare(before, after);
   return structuredClone(record);

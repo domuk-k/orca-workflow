@@ -59,6 +59,7 @@ const summary = z.object({
   caseName: z.string().optional(),
   createdAt: z.number(),
   state: RunRecordSchema.shape.state,
+  test: RunRecordSchema.shape.test,
   // Who is writing the run. `interrupted`: the journal has no end and no engine process holds it,
   // so the engine died or was killed; the record's own state still says `running`.
   engine: z.enum(["running", "interrupted", "ended"]),

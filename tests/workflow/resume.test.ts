@@ -893,13 +893,47 @@ return await parallel(["a", "b", "c", "d", "e"].map((label) => () => agent(label
     ]);
   });
 
+  test("a legacy parallel refusal can be the first intent recorded before a crash", async () => {
+    const { directory } = await limited(`export const meta = { name: "t" };
+return await parallel(["a", "b", "c"].map((label) => () => agent(label, { label })));
+`);
+    const legacy = readJournal(directory).flatMap((event) => {
+      if (
+        event.type === "run.accepted" ||
+        event.type === "engine.started" ||
+        (event.type === "workspace.status" && event.when === "before")
+      )
+        return [JSON.stringify(event)];
+      if (event.type !== "step.started" || event.title !== "c") return [];
+      const { admission: _admission, ...intent } = event;
+      return [JSON.stringify(intent)];
+    });
+    writeFileSync(join(directory, JOURNAL_FILE), `${legacy.join("\n")}\n`);
+    const world = history();
+    const record = await resume(directory, engine(world, undefined, replies));
+    expect(steps(record)).toEqual([
+      ["a", "done", undefined, expect.anything()],
+      ["b", "done", undefined, expect.anything()],
+      ["c", "failed", LIMIT, undefined],
+    ]);
+    expect(world.calls.filter((call) => call.kind === "start")).toHaveLength(2);
+  });
+
   test("a resumed run replays the refused call with the same message and counts each call once", async () => {
     const clean = await limited(SEQUENTIAL);
-    // Dying after step 1, b must still start on resume; after step 3, c replays as refused.
-    for (const id of ["1", "3"]) {
+    // Also die between the start and end records of the refused call.
+    for (const [id, type] of [
+      ["1", "step.ended"],
+      ["3", "step.started"],
+      ["3", "step.ended"],
+    ]) {
       const { world, directory } = await limited(
         SEQUENTIAL,
-        (e, s) => s === "after" && e.type === "step.ended" && e.id === id,
+        (e, s) =>
+          s === "after" &&
+          (e.type === "step.started" || e.type === "step.ended") &&
+          e.type === type &&
+          e.id === id,
       );
       const before = world.calls.length;
       const record = await resume(directory, engine(world, undefined, replies));
@@ -918,6 +952,116 @@ return await parallel(["a", "b", "c", "d", "e"].map((label) => () => agent(label
       expect(record.state, id).toBe("passed");
     }
   });
+
+  test.each(["attachment", "legacy runner note"] as const)(
+    "a parallel replay preserves a start recorded by %s when a new call reaches the cap first",
+    async (evidence) => {
+      const file = join(folder(), "workflow.js");
+      writeFileSync(
+        file,
+        `export const meta = { name: "t" };
+for (let i = 0; i < 27; i++) await agent("prefix");
+return await parallel([
+  async () => { await agent("A1", { label: "A1" }); return agent("A2", { label: "A2" }); },
+  async () => { await agent("B1", { label: "B1" }); return agent("B2", { label: "B2" }); },
+]);`,
+      );
+      const directory = folder();
+      const world = history();
+      const a1 = Promise.withResolvers<void>();
+      const b2 = Promise.withResolvers<void>();
+      const runner = (replaying: boolean): AgentRunner => ({
+        start: async ({ requestId, title }) => ({
+          handle: { requestId, title },
+          launched: { agent: "t" },
+        }),
+        wait: async ({ title }) => {
+          if (!replaying && title === "A1") await a1.promise;
+          if (!replaying && title === "B2") {
+            a1.resolve();
+            await b2.promise;
+          }
+          return { outcome: "succeeded", body: title ?? "" };
+        },
+        stop: async () => ({ confirmed: true }),
+        close: async () => {},
+      });
+      await crashed(
+        runWorkflow({
+          file,
+          runId: RUN_ID,
+          workspace: repo,
+          directory,
+          ...engine(
+            world,
+            (event, stage) => {
+              if (
+                stage !== "after" ||
+                event.type !== "step.ended" ||
+                event.id !== "28.1.1"
+              )
+                return false;
+              b2.resolve();
+              return true;
+            },
+            () => runner(false),
+          ),
+        }),
+      );
+      const starts = world.calls.filter((call) => call.kind === "start");
+      expect(starts).toHaveLength(30);
+      const b2RequestId = starts.at(-1)?.requestId ?? "";
+      if (evidence === "legacy runner note") {
+        const legacy = readJournal(directory).map((event) => {
+          if (event.type === "step.started") {
+            const { admission: _admission, ...intent } = event;
+            return JSON.stringify(intent);
+          }
+          if (
+            event.type === "step.attached" &&
+            event.handle.requestId === b2RequestId
+          )
+            return JSON.stringify({
+              v: event.v,
+              at: event.at,
+              type: "runner.note",
+              note: { requestId: b2RequestId },
+            });
+          return JSON.stringify(event);
+        });
+        writeFileSync(join(directory, JOURNAL_FILE), `${legacy.join("\n")}\n`);
+      }
+      const before = world.calls.length;
+      const record = await resume(
+        directory,
+        engine(world, undefined, () => runner(true)),
+      );
+      expect(
+        world.calls
+          .slice(before)
+          .map(({ kind, requestId }) => [kind, requestId]),
+      ).toEqual(
+        evidence === "attachment"
+          ? [["wait", b2RequestId]]
+          : [
+              ["start", b2RequestId],
+              ["wait", b2RequestId],
+            ],
+      );
+      expect(record.state).toBe("passed");
+      expect(
+        steps(record).filter(([title]) => title === "A2" || title === "B2"),
+      ).toEqual([
+        [
+          "A2",
+          "failed",
+          "This run is limited to 30 agent calls, so this one was not started.",
+          undefined,
+        ],
+        ["B2", "done", undefined, expect.anything()],
+      ]);
+    },
+  );
 
   test("at most concurrentAgents agents run at once, and step ids do not change", async () => {
     const file = join(folder(), "workflow.js");

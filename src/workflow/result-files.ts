@@ -26,7 +26,6 @@ import { readRegularFile, writeDurably } from "./workflow-file";
 export type ResultFile = { filename: string; content: string };
 type DeclaredFile = { filename: string; sha256: string };
 
-// The rule the engine this one replaced applied to deliverables, kept so existing workflows hand over the same files.
 const Deliverables = z
   .array(
     z.object({
@@ -37,8 +36,9 @@ const Deliverables = z
   .min(1)
   .max(30)
   .refine(
-    (items) => new Set(items.map((d) => d.filename)).size === items.length,
-    "filenames repeat",
+    (items) =>
+      new Set(items.map((d) => d.filename.toLowerCase())).size === items.length,
+    "filenames repeat (ignoring case)",
   );
 
 /** The result files a script's return value hands over. Throws, in words for a person, when invalid. */

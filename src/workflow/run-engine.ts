@@ -14,6 +14,7 @@ import {
   runWorkflow,
   WorkflowRefused,
 } from "./script-host";
+import type { Expectation } from "./test-verdict";
 
 /**
  * The engine process: one per run folder at a time, started detached by whoever accepted the run.
@@ -40,6 +41,7 @@ export async function driveRun(
       limits?: RunLimits;
       admit?: (digest: string) => string | undefined;
     };
+    expectation?: Expectation;
     workflowLock?: string;
     /** On a resume: goes on although the run's shared workspace was removed. */
     force?: boolean;
@@ -88,22 +90,22 @@ export async function runEngine(
     launch.mode === "live" && !orcaCandidates(orca).includes(launch.orca)
       ? `The run names an Orca command line tool this engine does not use: ${launch.orca}. Start the run again.`
       : undefined;
-  const runner =
-    launch.mode === "live"
-      ? (notebook: RunnerNotebook) =>
-          createOrcaRunner({
-            orca: launch.orca,
-            title: `workflow ${basename(runFolder)}`,
-            notebook,
-            group: { repo: launch.workspace, name: launch.group },
-            replaceLostWorkspace: force,
-          })
-      : (notebook: RunnerNotebook) =>
-          replayRunner(
-            FixtureSchema.parse(readFixtureCopy(runFolder)),
-            launch.caseName,
-            notebook,
-          );
+  let runner: (notebook: RunnerNotebook) => AgentRunner;
+  let expectation: Expectation;
+  if (launch.mode === "live") {
+    runner = (notebook) =>
+      createOrcaRunner({
+        orca: launch.orca,
+        title: `workflow ${basename(runFolder)}`,
+        notebook,
+        group: { repo: launch.workspace, name: launch.group },
+        replaceLostWorkspace: force,
+      });
+  } else {
+    const fixture = FixtureSchema.parse(readFixtureCopy(runFolder));
+    expectation = fixture.cases.find((c) => c.name === launch.caseName)?.expect;
+    runner = (notebook) => replayRunner(fixture, launch.caseName, notebook);
+  }
   console.log(`engine pid ${process.pid}`);
   const first = !existsSync(join(runFolder, JOURNAL_FILE));
   // A resume refused here writes nothing, so the run can still be resumed where it is fixed.
@@ -113,6 +115,7 @@ export async function runEngine(
   }
   const driven = await driveRun(runFolder, {
     runner,
+    expectation,
     force,
     ...(launch.mode === "live" ? { workflowLock: liveLock(runFolder) } : {}),
     ...(first

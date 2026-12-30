@@ -19,6 +19,7 @@ import {
   type JournalEvent,
   JournalRefused,
   readJournal,
+  takeLock,
 } from "../../src/workflow/journal";
 import { replayRunner } from "../../src/workflow/replay-runner";
 import { readRunState } from "../../src/workflow/run-state";
@@ -135,6 +136,22 @@ describe("readRunState", () => {
     expect(state.pid).toBeUndefined();
     expect(state.resume).toEqual({ possible: true });
     expect(state.record.state).toBe("running");
+  });
+
+  test("cleanup excludes the engine even when it attempts to resume directly", async () => {
+    const directory = await died();
+    const release = takeLock(join(directory, JOURNAL_LOCK), "cleanup");
+    try {
+      const state = readRunState(directory);
+      expect(state.engine).toBe("interrupted");
+      expect(state.pid).toBeUndefined();
+      expect(state.resume.possible).toBe(false);
+      expect(await resumeSays(directory)).toBe(state.resume.reason);
+    } finally {
+      release();
+    }
+    expect(await resumeSays(directory)).toBeUndefined();
+    expect(readRunState(directory).record.state).toBe("passed");
   });
 
   test("a run reopened after an unknown end and then killed is interrupted, not ended", async () => {
