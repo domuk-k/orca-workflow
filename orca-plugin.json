@@ -1,7 +1,7 @@
 {
   "id": "workflow",
   "name": "Flow",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run agents in parallel, track each step and resume interrupted workflows. Includes three examples. macOS only. Runs with your user permissions.",
   "license": "MIT",
   "repository": "https://github.com/domuk-k/orca-workflow",
@@ -32,24 +32,24 @@
   },
   "manifestVersion": 2,
   "cover": {
-    "path": "dist/listing/cover.png",
+    "path": "dist/listing/cover.webp",
     "alt": "Flow tracks two parallel reviews and the agent writing release notes."
   },
   "screenshots": [
     {
-      "path": "dist/listing/progress.png",
+      "path": "dist/listing/progress.webp",
       "alt": "Progress shows the model, time and tokens for each step."
     },
     {
-      "path": "dist/listing/timeline.png",
+      "path": "dist/listing/timeline.webp",
       "alt": "Timeline shows two parallel reviews followed by a writing step."
     },
     {
-      "path": "dist/listing/result.png",
+      "path": "dist/listing/result.webp",
       "alt": "Result lists the exported file and previews release-notes.md."
     },
     {
-      "path": "dist/listing/authoring.png",
+      "path": "dist/listing/authoring.webp",
       "alt": "The JavaScript example and its outline in Flow before execution."
     }
   ]
