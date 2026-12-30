@@ -79,7 +79,7 @@ export function createApprovedRevisions(
     const workspace = workspaceId();
     return workspace === undefined
       ? undefined
-      : `approved-revision:${JSON.stringify([workspace, workflowId])}`;
+      : `approved-test-revision:${JSON.stringify([workspace, workflowId])}`;
   };
   return {
     async read(workflowId) {

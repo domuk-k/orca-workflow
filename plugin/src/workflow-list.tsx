@@ -1,4 +1,4 @@
-import { ChevronRight, Play } from "lucide-react";
+import { ChevronRight, Play, RefreshCw } from "lucide-react";
 import {
   createElement,
   useEffect,
@@ -79,6 +79,7 @@ export interface WorkflowCatalogServices {
   approvals?: ApprovedRevisions;
   /** Absent where nothing can copy. */
   copyText?: CopyText;
+  openLink?: OpenLink;
 }
 
 /** A workflow this workspace ran whose file is gone: only its runs are left to look at. */
@@ -101,6 +102,99 @@ export const unlistedEntry = (workflow: UnlistedWorkflow): WorkflowEntry => ({
 
 function workspaceLocation(location: string) {
   return location.replace(/(^|\/)\.odw\/workflows\//, "$1");
+}
+
+const guideUrl =
+  "https://github.com/domuk-k/orca-workflow/blob/main/docs/WRITING-WORKFLOWS.md";
+const authorPrompt = [
+  "Help me create a reusable Flow workflow for this project. Ask what I want to automate, what inputs I have and what a good result looks like.",
+  'Read the guide by running "$HOME/Library/Application Support/OrcaWorkflow/bin/orca-workflow" workflow-guide.',
+  "Write a new .odw/workflows/<name>.js and .odw/tests/<name>.json without replacing existing work. Use recorded agent replies and expectations. Avoid exec and fetch.",
+  "Run workflow-check and workflow-test --show on the script, fix any failures, and show me the output. Leave live runs to me.",
+].join("\n");
+
+function GettingStarted({
+  services,
+  examples,
+  empty,
+  onSelect,
+}: {
+  services: WorkflowCatalogServices;
+  examples: WorkflowEntry[];
+  empty: boolean;
+  onSelect: (entry: WorkflowEntry) => void;
+}) {
+  const [copied, setCopied] = useState<boolean>();
+  const [linkFailed, setLinkFailed] = useState(false);
+  return (
+    <div className="panel-start">
+      <details open={empty}>
+        <summary>Try an example</summary>
+        <p className="muted">
+          Choose a workflow, then select Run test. These examples use recorded
+          replies and no model quota.
+        </p>
+        <div className="panel-list">
+          {examples.map((entry) => (
+            <button
+              key={entry.id}
+              className="panel-row"
+              type="button"
+              onClick={() => onSelect(entry)}
+            >
+              <span>
+                <strong>{entry.name}</strong>
+                <small>{entry.description}</small>
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </details>
+      <details>
+        <summary>Create a workflow</summary>
+        <p>
+          Paste this prompt into your coding agent. After it saves the workflow,
+          refresh this list.
+        </p>
+        <Textarea
+          readOnly
+          aria-label="Workflow prompt"
+          rows={4}
+          value={authorPrompt}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <div className="panel-summary">
+          {services.copyText && (
+            <Button
+              size="sm"
+              type="button"
+              onClick={() => setCopied(services.copyText?.(authorPrompt))}
+            >
+              Copy prompt
+            </Button>
+          )}
+          {services.openLink && (
+            <button
+              type="button"
+              className="panel-link"
+              onClick={async () =>
+                setLinkFailed(!(await services.openLink?.(guideUrl)))
+              }
+            >
+              Writing guide
+            </button>
+          )}
+        </div>
+        {copied !== undefined && (
+          <p role="status" className="muted">
+            {copied ? "Prompt copied." : "Select the prompt and press ⌘C."}
+          </p>
+        )}
+        {linkFailed && <p className="muted">{guideUrl}</p>}
+      </details>
+    </div>
+  );
 }
 
 /** The focused workspace's workflows: one row each, opening its Run, History and Flow screen. */
@@ -149,7 +243,18 @@ export function WorkflowList({
       <div className="panel-label">
         <h2>Workflows</h2>
         {state.kind === "loaded" && state.catalog.workspaceName && (
-          <span>{state.catalog.workspaceName}</span>
+          <span className="panel-project">{state.catalog.workspaceName}</span>
+        )}
+        {state.kind === "loaded" && (
+          <button
+            type="button"
+            className="panel-refresh"
+            title="Refresh workflows"
+            aria-label="Refresh workflows"
+            onClick={reload}
+          >
+            <RefreshCw aria-hidden="true" />
+          </button>
         )}
       </div>
       {state.kind === "loading" && (
@@ -197,6 +302,15 @@ export function WorkflowList({
                 Workflows are read from this workspace's .odw/workflows folder.
               </Empty>
             )}
+          {state.catalog.workspace !== "unavailable" &&
+          state.catalog.examples?.length ? (
+            <GettingStarted
+              examples={state.catalog.examples}
+              empty={!state.catalog.entries.length}
+              services={services}
+              onSelect={onSelect}
+            />
+          ) : null}
           {state.catalog.workspace === "incomplete" && (
             <p className="muted">
               Some workspace workflow definitions could not be listed.
@@ -329,7 +443,7 @@ function InputField({
     const shown = Math.max(items.length, field.minItems ?? 1);
     const set = (index: number, text: string) =>
       onChange(
-        Array.from({ length: shown }, (_, at) =>
+        Array.from({ length: Math.max(shown, index + 1) }, (_, at) =>
           at === index ? text : typeof items[at] === "string" ? items[at] : "",
         ),
       );
@@ -614,6 +728,12 @@ export function WorkspaceWorkflowDetails({
   }
 
   function press(definition: WorkflowDefinition, mode: "replay" | "live") {
+    const input = workflowArgs(entry.fields, values);
+    if ("error" in input) {
+      setFormError(input.error);
+      return;
+    }
+    setFormError(undefined);
     const door = runDoor(definition, mode, approved);
     if (door.kind === "start") start(definition, mode);
     else setConfirming(door);
@@ -630,10 +750,12 @@ export function WorkspaceWorkflowDetails({
       returnTo.current = mode;
       return;
     }
-    setApproved(definition.revision);
-    void services.approvals
-      ?.remember(entry.id, definition.revision)
-      .catch(() => {});
+    if (door.kind === "confirm-test") {
+      setApproved(definition.revision);
+      void services.approvals
+        ?.remember(entry.id, definition.revision)
+        .catch(() => {});
+    }
     start(definition, mode);
   }
 
@@ -847,7 +969,8 @@ export function WorkspaceWorkflowDetails({
       </h1>
       <section className="panel-section" aria-label="Workflow definition">
         <p className="muted" title={entry.location}>
-          Workspace · {workspaceLocation(entry.location)}
+          {entry.id.startsWith("example:") ? "Built-in example" : "Workspace"} ·{" "}
+          {workspaceLocation(entry.location)}
         </p>
         {entry.description && <p>{entry.description}</p>}
         {test.kind === "loading" && (
@@ -920,7 +1043,7 @@ export function WorkspaceWorkflowDetails({
         >
           <div className="panel-label">
             <h2>Inputs</h2>
-            {test.kind === "ready" && (
+            {test.definition.cases.length > 0 && (
               <select
                 aria-label="Test case"
                 value={preset}
@@ -987,7 +1110,7 @@ export function WorkspaceWorkflowDetails({
           ) : (
             <>
               <p className="muted panel-run-note">
-                {`${preset ? "Run test: recorded replies, no model. " : ""}${
+                {`${preset ? "Run test: recorded replies, no model. " + (test.definition.blockers.length ? "Commands and network requests still run. " : "") : ""}${
                   test.definition.live.available
                     ? "Run live: every agent runs as an Orca worker."
                     : (test.definition.live.reason ??

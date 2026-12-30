@@ -1350,7 +1350,7 @@ test("a test of a script with exec or fetch asks once, naming each call and its 
     await view.click("Run test");
     expect(w.sent("start")).toHaveLength(0);
     expect(note(view)).toBe(
-      "Agents answer from recorded replies, but these calls run for real on this Mac.",
+      "Recorded replies replace agents. These calls run on your Mac. Approval also covers future tests of this script revision in this workspace.",
     );
     expect(request(view)).toMatchObject({
       title: "Run test",
@@ -1474,7 +1474,7 @@ for (const [remembered, changed] of [
       await view.click("Run live");
       await press(confirmation(view), "approve");
       expect(w.sent("start").at(-1)).toMatchObject({ mode: "live", revision });
-      expect(remembers).toEqual([revision]);
+      expect(remembers).toEqual([]);
     } finally {
       await view.close();
     }
@@ -1749,6 +1749,28 @@ test("a workflow whose file is gone shows only its runs, and its run says why it
     // It stopped before it ended, so there is nothing to put into the workspace.
     await view.tab("Result");
     expect(view.find("Put into workspace")).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+});
+
+test("a replay that produced the wrong file reports a failed test in history and detail", async () => {
+  const run = workflowRun({
+    mode: "replay",
+    state: "passed",
+    test: { passed: false, message: "expected report.md to contain Ada" },
+  });
+  const view = await mount(worker(run, () => run).services);
+  try {
+    await view.tab("History");
+    expect(
+      view.element.querySelector('[aria-label="Runs"]')?.textContent,
+    ).toContain("Failed");
+    await view.openFirstRun();
+    expect(
+      view.element.querySelector('[role="status"] strong')?.textContent,
+    ).toBe("Failed");
+    expect(view.text()).toContain("expected report.md to contain Ada");
   } finally {
     await view.close();
   }

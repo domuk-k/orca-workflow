@@ -14,8 +14,12 @@ import {
   type WorkflowRunReply,
   WorkflowRunRequestSchema,
 } from "../../src/contracts/workflow-run";
-import { listWorkflowDefinitions } from "../../src/workflow/catalog";
 import {
+  bundledExamples,
+  listWorkflowDefinitions,
+} from "../../src/workflow/catalog";
+import {
+  engineRuntime,
   findOrca,
   LAUNCHER,
   openStore,
@@ -41,7 +45,7 @@ const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 /** The launcher script that runs `cli` on the Node at `node` (Orca's helper binary). */
 export function launcherScript(node: string, cli: string) {
   return `#!/bin/sh
-# Written by the Orca Workflow plugin each time it starts. It runs that plugin's CLI on Orca's Node.
+# Written by the Flow plugin each time it starts. It runs that plugin's CLI on Orca's Node.
 ELECTRON_RUN_AS_NODE=1
 export ELECTRON_RUN_AS_NODE
 exec ${quoted(node)} ${quoted(cli)} "$@"
@@ -81,14 +85,15 @@ export default function activate(
   },
 ): void {
   try {
-    writeLauncher(paths.launcher, launcherScript(process.execPath, paths.cli));
+    writeLauncher(paths.launcher, launcherScript(engineRuntime(), paths.cli));
   } catch (error) {
     console.error(`Could not write ${paths.launcher}: ${error}`);
   }
   orca.panels.handle("workflow.list", async (input) => {
     WorkflowCatalogRequestSchema.parse(input);
     const workspace = await focusedLocalWorkspace(orca).catch(() => null);
-    return listWorkflowDefinitions(workspace);
+    const catalog = listWorkflowDefinitions(workspace);
+    return workspace ? { ...catalog, examples: bundledExamples() } : catalog;
   });
   orca.panels.handle(
     "workflow.run",

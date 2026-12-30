@@ -79,7 +79,13 @@ export function Mark({ state }: { state: Status }) {
 }
 
 export const runStatus = (run: WorkflowRunSummary): Status =>
-  run.engine === "interrupted" ? "interrupted" : run.state;
+  run.engine === "interrupted"
+    ? "interrupted"
+    : run.test
+      ? run.test.passed
+        ? "passed"
+        : "failed"
+      : run.state;
 
 // A step left `running` by an engine that is gone: nothing records how it ends any more.
 const stepStatus = (run: WorkflowRunSummary, step: StepRecord): Status =>
@@ -517,7 +523,13 @@ export function RunView({
             .join(" · ")}
         </p>
         {status === "unknown" && <p>{unconfirmedText}</p>}
-        {run.record.failure && <p role="alert">{run.record.failure}</p>}
+        {run.test?.message && <p role="alert">{run.test.message}</p>}
+        {run.record.failure &&
+          (run.test?.passed ? (
+            <p>Failed as expected. {run.record.failure}</p>
+          ) : (
+            <p role="alert">{run.record.failure}</p>
+          ))}
         {action}
       </div>
       <Tabs

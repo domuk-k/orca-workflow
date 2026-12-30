@@ -158,6 +158,14 @@ dd { margin-inline-start: 0; }
 }
 .panel-shell .panel-label h2 { font: inherit; letter-spacing: inherit; }
 .panel-label > :not(h2) { margin-inline-start: auto; font-size: var(--panel-caption); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.panel-project { min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-label > button.panel-refresh { cursor: pointer; display: grid; place-items: center; inline-size: 28px; block-size: 28px; flex: none; border-radius: 5px; }
+.panel-project + button.panel-refresh { margin-inline-start: 0; }
+.panel-refresh:hover, .panel-start summary:hover { color: var(--foreground); background: var(--accent); }
+.panel-start details { padding-block: 6px; border-block-start: 1px solid var(--border); }
+.panel-start summary { padding-block: 6px; cursor: pointer; font-weight: 600; }
+.panel-start .panel-row small { white-space: normal; }
+.panel-start textarea { inline-size: 100%; font-size: var(--panel-caption); }
 .panel-list { display: grid; min-inline-size: 0; }
 .panel-row {
   text-align: start;

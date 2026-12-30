@@ -20,6 +20,7 @@ export type RunDoor =
   | { kind: "confirm-test"; calls: CallSite[]; changed: boolean }
   | {
       kind: "confirm-live";
+      calls: CallSite[];
       agents: { count: number; more: boolean };
       changed: boolean;
     };
@@ -41,6 +42,7 @@ export function runDoor(
       .filter((step) => step.kind === "agent");
     return {
       kind: "confirm-live",
+      calls: definition.blockers,
       agents: {
         count: agents.length,
         more: agents.some((step) => step.repeated),
@@ -65,7 +67,7 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
   if (door.kind === "confirm-test")
     return {
       note: note(
-        "Agents answer from recorded replies, but these calls run for real on this Mac.",
+        "Recorded replies replace agents. These calls run on your Mac. Approval also covers future tests of this script revision in this workspace.",
       ),
       request: {
         id: "test-run",
@@ -81,7 +83,12 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
   const { count, more } = door.agents;
   return {
     note: note(
-      "Runs this workflow's script on this Mac. Each agent runs as an Orca worker with your access and uses model quota. Agents work in a new Orca workspace; the run's record and results are kept outside this workspace.",
+      "Runs this workflow's script on this Mac. Each agent runs as an Orca worker with your access and uses model quota. Agents work in a new Orca workspace. The run's record and results are kept outside this workspace." +
+        (door.calls.length
+          ? " Calls to " +
+            [...new Set(door.calls.map((c) => c.call))].join(" and ") +
+            " run on your Mac."
+          : ""),
     ),
     request: {
       id: "live-run",
@@ -94,6 +101,10 @@ export function approval(door: Exclude<RunDoor, { kind: "start" }>) {
           value: `${count}${more ? " or more" : ""} agent ${count === 1 && !more ? "step" : "steps"}`,
         },
         { label: "Where", value: "A new Orca workspace for this run" },
+        ...door.calls.map(({ call, line }) => ({
+          label: call,
+          value: "line " + line,
+        })),
       ],
     },
   };

@@ -44,7 +44,9 @@ test("home lists only the workspace's workflows and opens one's screen", async (
   const ui = await mount();
   try {
     const rows = Array.from(
-      ui.element.querySelectorAll('[aria-label="Workflow list"] button'),
+      ui.element.querySelectorAll(
+        '[aria-label="Workflow list"] .panel-list button',
+      ),
       (row) => row.textContent,
     );
     expect(rows).toEqual(["harness-shortsWorkspace · harness-shorts.js"]);
@@ -52,7 +54,9 @@ test("home lists only the workspace's workflows and opens one's screen", async (
     expect(ui.element.querySelector('[aria-label="Runs"]')).toBeNull();
     await act(async () =>
       ui.element
-        .querySelector<HTMLButtonElement>('[aria-label="Workflow list"] button')
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Workflow list"] .panel-list button',
+        )
         ?.click(),
     );
     expect(ui.element.querySelector("h1")?.textContent).toBe("harness-shorts");
@@ -145,6 +149,10 @@ test("a workspace workflow runs a test case with the inputs entered in its form"
     });
     const drafts = element.querySelectorAll("textarea");
     expect(Array.from(drafts, (item) => item.value)).toEqual(["one", "two"]);
+    await act(async () => button("Add item").click());
+    expect(element.querySelectorAll("textarea")).toHaveLength(3);
+    await act(async () => button("Remove last").click());
+    expect(element.querySelectorAll("textarea")).toHaveLength(2);
     // A script with no exec or fetch call runs its test at one press; nothing asks first.
     expect(button("Run live").disabled).toBe(false);
     await act(async () => button("Run test").click());
@@ -442,7 +450,7 @@ test("an approved revision is remembered per workspace in the plugin's storage",
     expect(frame.starts).toHaveLength(1);
     expect([...values]).toEqual([
       [
-        `approved-revision:${JSON.stringify(["ws-1", "workspace:.odw/workflows/harness-shorts.js"])}`,
+        `approved-test-revision:${JSON.stringify(["ws-1", "workspace:.odw/workflows/harness-shorts.js"])}`,
         revision,
       ],
     ]);
@@ -502,7 +510,7 @@ test("the Run live card says where the run's things are kept", () => {
   const door = runDoor(definition(), "live", undefined);
   if (door.kind !== "confirm-live") throw new Error("Expected the live card");
   expect(approval(door).note).toEndWith(
-    "Agents work in a new Orca workspace; the run's record and results are kept outside this workspace.",
+    "Agents work in a new Orca workspace. The run's record and results are kept outside this workspace.",
   );
 });
 
@@ -583,6 +591,79 @@ test("home lists gone workflows folded under the list, asked once, and opens one
         "expanded",
       ),
     ).toBe(true);
+  } finally {
+    await ui.close();
+  }
+});
+test("live approval does not authorize commands during a later test", async () => {
+  const values = new Map<string, unknown>();
+  const frame = execFrame({
+    async get(k: string) {
+      return values.get(k) ?? null;
+    },
+    async set(k: string, v: unknown) {
+      values.set(k, v);
+    },
+  });
+  for (const action of ["Run live", "Run test"]) {
+    const ui = await mount(frameServices());
+    try {
+      await frame.focus("ws-1");
+      await openWorkflow(ui);
+      await act(async () => ui.button(action).click());
+      if (action === "Run live")
+        expect(card(ui)?.textContent).toContain("exec");
+      if (action === "Run live") await approveCard(ui);
+      else expect(frame.starts).toHaveLength(1);
+    } finally {
+      await ui.close();
+    }
+  }
+  Reflect.deleteProperty(window, "orca");
+});
+
+test("first use shows examples, offers an authoring prompt and can refresh an empty project", async () => {
+  let copied = "";
+  const catalog = await workflowCatalog.listWorkflows(
+    new AbortController().signal,
+  );
+  let empty = true;
+  const ui = await mount({
+    ...workflowCatalog,
+    copyText(text) {
+      copied = text;
+      return true;
+    },
+    async listWorkflows() {
+      return {
+        ...catalog,
+        entries: empty ? [] : catalog.entries,
+        examples: [
+          {
+            ...catalog.entries[0]!,
+            id: "example:/code-review.js",
+            name: "code-review",
+          },
+        ],
+      };
+    },
+  });
+  try {
+    expect(ui.element.querySelector("details")?.open).toBe(true);
+    expect(ui.element.textContent).toContain("code-review");
+    await act(async () => ui.button("Copy prompt").click());
+    expect(copied).toContain("workflow-guide");
+    expect(copied).toContain("workflow-test --show");
+    empty = false;
+    await act(async () =>
+      ui.element
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Refresh workflows"]',
+        )
+        ?.click(),
+    );
+    expect(ui.element.textContent).toContain("harness-shorts");
+    expect(ui.element.textContent).not.toContain("No workflows yet");
   } finally {
     await ui.close();
   }

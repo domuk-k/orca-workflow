@@ -5,6 +5,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -26,6 +27,18 @@ import type {
   WorkflowRunRequest,
 } from "../../src/contracts/workflow-run";
 
+import { engineRuntime } from "../../src/workflow/machine";
+
+test("the app's compiled worker host cannot run arbitrary scripts", () => {
+  const app = "/Custom Location/Orca.app/Contents";
+  const helper = app + "/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper";
+  expect(engineRuntime(app + "/Resources/runtime/bun-aot/orca-runtime")).toBe(
+    helper,
+  );
+  expect(engineRuntime(helper)).toBe(helper);
+  expect(engineRuntime("/bin/bun")).toBe("/bin/bun");
+});
+
 const REPO = join(import.meta.dir, "..", "..");
 const CLI = join(REPO, "src", "cli", "main.ts");
 const roots: string[] = [];
@@ -40,20 +53,21 @@ function temp() {
 }
 
 /** A worker activated against a fake Orca whose focused workspace holds polish-text. */
-function worker(options: { store?: string } = {}) {
+function worker(options: { store?: string; empty?: boolean } = {}) {
   const root = temp();
   const workspace = join(root, "repo");
   mkdirSync(join(workspace, ".git"), { recursive: true });
-  for (const [folder, file] of [
-    ["workflows", "polish-text.js"],
-    ["tests", "polish-text.json"],
-  ] as const) {
-    mkdirSync(join(workspace, ".odw", folder), { recursive: true });
-    copyFileSync(
-      join(REPO, "tests", "workflow", "fixtures", "workflows", file),
-      join(workspace, ".odw", folder, file),
-    );
-  }
+  if (!options.empty)
+    for (const [folder, file] of [
+      ["workflows", "polish-text.js"],
+      ["tests", "polish-text.json"],
+    ] as const) {
+      mkdirSync(join(workspace, ".odw", folder), { recursive: true });
+      copyFileSync(
+        join(REPO, "tests", "workflow", "fixtures", "workflows", file),
+        join(workspace, ".odw", folder, file),
+      );
+    }
   const handlers = new Map<string, (input: unknown) => Promise<unknown>>();
   const orca = {
     host: {
@@ -77,6 +91,7 @@ function worker(options: { store?: string } = {}) {
   };
   return {
     root,
+    workspace,
     store,
     launcher,
     list: () => call("workflow.list", {}) as Promise<WorkflowCatalog>,
@@ -156,7 +171,7 @@ test("the launcher quotes its paths and is rewritten only when its content would
   const root = temp();
   expect(launcherScript("/A b/it's", "/c d/cli.mjs")).toBe(
     `#!/bin/sh
-# Written by the Orca Workflow plugin each time it starts. It runs that plugin's CLI on Orca's Node.
+# Written by the Flow plugin each time it starts. It runs that plugin's CLI on Orca's Node.
 ELECTRON_RUN_AS_NODE=1
 export ELECTRON_RUN_AS_NODE
 exec '/A b/it'\\''s' '/c d/cli.mjs' "$@"
@@ -191,3 +206,46 @@ test("activation does not fail when the launcher cannot be written", () => {
   );
   expect(handlers).toEqual(["workflow.list", "workflow.run"]);
 });
+
+test("the bundled examples run without adding a workflow to an empty project", async () => {
+  const w = worker({ empty: true });
+  const { entries, examples } = await w.list();
+  expect(entries).toEqual([]);
+  expect(examples?.map((e) => e.name)).toEqual([
+    "code-review",
+    "release-notes",
+    "research-compare",
+  ]);
+  for (const { id: workflowId } of examples ?? []) {
+    const d = await w.run({ kind: "describe", workflowId });
+    if (d.kind !== "definition") throw new Error(d.kind);
+    expect(d.blockers).toEqual([]);
+    for (const c of d.cases) {
+      const runId = randomUUID();
+      let reply = await w.run({
+        kind: "start",
+        workflowId,
+        runId,
+        revision: d.revision,
+        caseName: c.name,
+        mode: "replay",
+      });
+      for (
+        let i = 0;
+        i < 120 && reply.kind === "run" && reply.run.engine === "running";
+        i++
+      ) {
+        await sleep(40);
+        reply = await w.run({ kind: "inspect", workflowId, runId });
+      }
+      expect(reply).toMatchObject({
+        kind: "run",
+        run: { mode: "replay", engine: "ended", test: { passed: true } },
+      });
+    }
+  }
+  expect(readdirSync(w.workspace)).toEqual([".git"]);
+  expect(
+    await w.run({ kind: "describe", workflowId: "example:/../elsewhere.js" }),
+  ).toMatchObject({ kind: "unavailable" });
+}, 30000);
