@@ -1,8 +1,8 @@
-# Orca Workflow
+# Flow
 
 English | [한국어](README.ko.md)
 
-Orca Workflow is a plugin for Orca, the desktop app that runs coding agents in worktrees. It runs scripted multi-agent workflows from a panel inside Orca.
+Flow is a macOS plugin for Orca. Run coding agents in parallel, follow their progress and collect the results as Markdown files.
 
 A workflow is one JavaScript file in your project that runs several agents in a fixed order and hands back files. Each `agent()` call in the script becomes one Orca worker. The engine moves the script forward, checks each reply against a JSON Schema, and writes every step to a journal before it acts. If the engine dies, you can resume the run from the panel.
 
@@ -18,14 +18,23 @@ A workflow is one JavaScript file in your project that runs several agents in a 
 
 These are the built panel rendered in a browser with sample data.
 
-## What you need
+## First run
+
+1. In Orca 1.4.247 or later on macOS, open **Settings → Plugins** and search for **Flow** by [domuk-k](https://github.com/domuk-k/orca-workflow). Review the permissions and install. The release needs no Bun.
+2. In a local project, open **Flow → Try an example → release-notes**. Leave the sample input in place and choose **Run test**. It uses recorded replies, spends no model quota and adds no files to your project.
+3. Read `release-notes.md` in **Result**. Choose **Put into workspace** to copy it into your project. Try the [code review and research examples](examples/workflows) the same way.
+4. To write your own, choose **Create a workflow → Copy prompt**. Paste it into your coding agent. Once the agent saves the files, choose **Refresh workflows**.
+
+**Run live** asks for confirmation each time and uses your model quota. In custom scripts, `exec` and `fetch` run real commands and network requests even during **Run test**. The panel remembers test approval for that script revision in that workspace. Review the script and inputs first.
+
+## Build requirements
 
 - macOS.
 - Orca 1.4.247 or newer. The manifest, `plugin/orca-plugin.json`, sets this minimum in `engines.orca`.
 - [Bun](https://bun.sh) to build. The project was built with Bun 1.4.4.
 - The `orca` command line tool. The build calls `orca plugin types`. If `orca` is not on your `PATH`, set `ORCA_CLI_COMMAND` to its path.
 
-## Install
+## Other installation methods
 
 To install from this checkout, build it and install the `plugin` folder:
 
@@ -109,7 +118,7 @@ The plugin's worker writes a launcher for its command line tool when it starts. 
 
 	The command prints `pass greets by name`, the contents of `greeting.md`, and `1 of 1 cases passed.`
 
-5. In Orca, open the **Orca Workflow** panel in that project's workspace, select **hello**, enter a name, click **Run live**, and confirm. A live run starts a real agent and uses your model quota. **Run test** replays the recorded replies instead and calls no model.
+5. Open the project in Orca, select **Flow → hello → Run test** and read the greeting in **Result**. For a live reply, enter a name and approve **Run live**. This uses your model quota.
 
 [Writing a workflow](docs/WRITING-WORKFLOWS.md) is the full guide: the host functions (`agent`, `parallel`, `phase`, `log`, `exec`, `fetch`), the test file format, and the limits. `orca-workflow workflow-guide` prints the same guide, so an agent can write workflows for you.
 
@@ -140,6 +149,12 @@ A run has three views:
 
 The folder name `research-pilot` is left from an earlier version of this plugin. It stays so that runs recorded under it remain visible. A run folder holds the journal (`journal.ndjson`), a copy of the script (`workflow.js`), the result files (`files/`), and the engine's output (`engine.log`). These folders are outside Orca's plugin folder, so updating the plugin keeps them.
 
+## Data and cleanup
+
+A run can contain inputs, the script, prompts, replies, results and a copy of the test data. Live agents send requests to your configured model provider. Flow reads the worker transcript for model details, searches and URLs and reads the matching local Codex or Claude session log for token counts. Keep secrets out of inputs and test data.
+
+**Clean up** removes the child workspace and its working files. Run history, exported files and the agent's own logs remain. Uninstalling also leaves run history on disk. Back up results before [removing local data](docs/RELEASE.md).
+
 ## Source layout
 
 | Path | Contents |
@@ -164,7 +179,7 @@ This command runs the build, the type check, the linter, the document link check
 
 ## Status and limits
 
-- The version is 0.1.0. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
+- The version is 0.1.1. Only one Apple Silicon Mac has run it. Intel Macs are untested. Other operating systems are not supported, because the store path and the search for `orca` assume the macOS app layout.
 - A live run spends your own agent quota. Each `agent()` call starts a worker on the agent and model you set in Orca, unless the script names one.
 - The plugin runs a trusted worker with your OS user permissions. A workflow's `exec()` runs commands on your machine, and `fetch()` reaches the network. Both also run for real in a test run. Read a workflow before you run it.
 - A run starts at most 30 agents in total and 8 at a time.

@@ -1,8 +1,8 @@
-# Orca Workflow
+# Flow
 
 [English](README.md) | 한국어
 
-Orca Workflow는 Orca의 플러그인이다. Orca는 워크트리에서 코딩 에이전트를 돌리는 데스크톱 앱이다. 이 플러그인은 여러 에이전트를 스크립트로 엮은 워크플로를 Orca 안의 패널에서 돌린다.
+Flow는 Orca에서 여러 코딩 에이전트를 병렬로 실행하고 결과를 Markdown 파일로 모으는 macOS용 플러그인이다.
 
 워크플로는 프로젝트에 두는 JavaScript 파일 하나다. 여러 에이전트를 정해진 순서로 돌리고 결과 파일을 돌려준다. 스크립트의 `agent()` 호출 하나가 Orca 워커 하나가 된다. 엔진은 스크립트를 진행하고, 응답을 JSON Schema로 검사하고, 무엇을 하기 전에 먼저 journal에 적는다. 엔진이 죽어도 패널에서 run을 이어 돌릴 수 있다.
 
@@ -18,14 +18,23 @@ Orca Workflow는 Orca의 플러그인이다. Orca는 워크트리에서 코딩 �
 
 빌드한 패널을 예시 데이터로 브라우저에 그린 화면이다.
 
-## 필요한 것
+## 첫 실행
+
+1. macOS의 Orca 1.4.247 이상에서 **Settings → Plugins**를 열고 **Flow**를 검색한다. 게시자가 [domuk-k](https://github.com/domuk-k/orca-workflow)인지 확인하고 권한을 검토한 뒤 설치한다. 릴리스에는 Bun이 필요 없다.
+2. 로컬 프로젝트에서 **Flow → Try an example → release-notes**를 연다. 그대로 **Run test**를 누르면 저장된 응답으로 실행한다. 모델 사용량을 쓰지 않고 프로젝트에 파일을 추가하지도 않는다.
+3. **Result**에서 `release-notes.md`를 확인한다. 프로젝트에 복사하려면 **Put into workspace**를 누른다. [코드 리뷰와 자료 비교 예제](examples/workflows)도 같은 방식으로 실행할 수 있다.
+4. 직접 만들려면 **Create a workflow → Copy prompt**로 복사한 내용을 코딩 에이전트에게 보낸다. 에이전트가 파일을 저장하면 **Refresh workflows**를 누른다.
+
+**Run live**는 매번 승인을 받으며 사용자의 모델 사용량을 쓴다. 직접 작성한 스크립트의 `exec`와 `fetch`는 **Run test**에서도 실제 명령과 네트워크 요청을 실행한다. 해당 테스트 승인은 같은 워크스페이스에서 스크립트가 바뀔 때까지 기억된다. 실행 전에 스크립트와 입력을 확인한다.
+
+## 소스에서 빌드할 때 필요한 것
 
 - macOS.
 - Orca 1.4.247 이상. 매니페스트 `plugin/orca-plugin.json`의 `engines.orca`가 이 최소 버전을 정한다.
 - 빌드용 [Bun](https://bun.sh). Bun 1.4.4로 빌드했다.
 - `orca` 명령. 빌드가 `orca plugin types`를 부른다. `orca`가 `PATH`에 없으면 `ORCA_CLI_COMMAND`에 그 경로를 넣는다.
 
-## 설치하기
+## 다른 설치 방법
 
 이 checkout에서 설치하려면 빌드한 뒤 `plugin` 폴더를 설치한다.
 
@@ -109,7 +118,7 @@ orca plugin install domuk-k/orca-workflow
 
 	`pass greets by name`, `greeting.md`의 내용, `1 of 1 cases passed.`가 나온다.
 
-5. Orca에서 그 프로젝트의 워크스페이스를 열고 **Orca Workflow** 패널에서 **hello**를 고른다. 이름을 넣고 **Run live**를 누른 뒤 확인한다. 실제 실행은 진짜 에이전트를 띄우고 모델 사용량을 쓴다. **Run test**는 기록된 응답으로 돌리고 모델을 부르지 않는다.
+5. Orca에서 프로젝트를 열고 **Flow → hello → Run test**를 선택한다. **Result**에서 인사말을 확인한다. 실제 응답을 받으려면 이름을 입력하고 **Run live**를 승인한다. 모델 사용량이 차감된다.
 
 전체 안내는 [Writing a workflow](docs/WRITING-WORKFLOWS.md)다. host 함수(`agent`, `parallel`, `phase`, `log`, `exec`, `fetch`), 테스트 파일 형식, 한도를 다룬다. `orca-workflow workflow-guide`가 같은 안내를 출력하므로 에이전트에게 워크플로를 쓰게 할 수 있다.
 
@@ -140,6 +149,12 @@ run에도 화면이 셋 있다.
 
 폴더 이름 `research-pilot`은 이 플러그인의 이전 버전에서 남은 것이다. 그 이름 아래 기록된 run이 계속 보이도록 그대로 둔다. run 폴더에는 journal(`journal.ndjson`), 스크립트 사본(`workflow.js`), 결과 파일(`files/`), 엔진 출력(`engine.log`)이 있다. 이 폴더는 Orca의 플러그인 폴더 밖에 있어서 플러그인을 업데이트해도 남는다.
 
+## 데이터와 삭제 범위
+
+실행 기록에는 입력, 스크립트, 프롬프트, 응답, 결과 파일과 테스트에 사용한 예제 데이터가 포함될 수 있다. 실제 실행은 선택한 모델 제공자에게 요청을 보낸다. Flow는 Orca 워커의 기록에서 모델, 검색어, 방문 URL을 가져오고 해당 Codex·Claude 세션의 로컬 로그에서 토큰 수를 읽는다. 비밀 값을 입력하거나 테스트 파일에 넣지 않는다.
+
+**Clean up**은 자식 워크스페이스와 그 안의 작업 파일을 지운다. 실행 기록, 프로젝트에 복사한 파일, 에이전트 자체 로그는 남는다. 플러그인을 제거해도 실행 기록은 남는다. [삭제 경로와 범위](docs/RELEASE.md)를 확인한 뒤 필요한 결과를 백업한다.
+
 ## 소스 구조
 
 | 경로 | 내용 |
@@ -164,7 +179,7 @@ bun run verify
 
 ## 상태와 한계
 
-- 버전은 0.1.0이다. Apple Silicon Mac 한 대에서만 돌려 봤다. Intel Mac은 확인하지 않았다. 저장 경로와 `orca` 찾기가 macOS의 앱 배치를 전제하므로 다른 운영체제는 지원하지 않는다.
+- 버전은 0.1.1이다. Apple Silicon Mac 한 대에서만 돌려 봤다. Intel Mac은 확인하지 않았다. 저장 경로와 `orca` 찾기가 macOS의 앱 배치를 전제하므로 다른 운영체제는 지원하지 않는다.
 - 실제 실행은 여러분의 에이전트 사용량을 쓴다. 스크립트가 따로 정하지 않으면 `agent()` 호출마다 Orca에 설정한 에이전트와 모델로 워커가 뜬다.
 - 플러그인은 여러분의 OS 사용자 권한으로 trusted worker를 돌린다. 워크플로의 `exec()`는 여러분의 머신에서 명령을 실행하고 `fetch()`는 네트워크에 닿는다. 둘 다 테스트 실행에서도 실제로 돈다. 돌리기 전에 워크플로를 읽는다.
 - run 하나는 에이전트를 모두 합쳐 30개까지, 동시에 8개까지 띄운다.

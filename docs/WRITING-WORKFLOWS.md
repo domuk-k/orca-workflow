@@ -1,6 +1,6 @@
 # Writing a workflow
 
-A workflow is one JavaScript file that runs several agents in a fixed order and hands back files. A person starts it from the Orca Workflow panel, watches its steps, and can resume it after a crash. You write the file and its test; the person runs it live.
+A workflow is one JavaScript file that runs several agents in a fixed order and hands back files. A person starts it from the Flow panel, watches its steps, and can resume it after a crash. You write the file and its test; the person runs it live.
 
 In the commands below, `WF` stands for the CLI. Substitute it; do not run `WF` literally.
 
@@ -109,7 +109,7 @@ The value the body returns is the run's result. `deliverables` become the files 
 return { deliverables: [{ filename: "report.md", markdown: "# Report\n…" }] };
 ```
 
-Filenames end in `.md`, start with a letter or digit, use only letters, digits, `.`, `_` and `-`, and are unique within the run.
+Filenames end in `.md`, start with a letter or digit, use only letters, digits, `.`, `_` and `-`, and are unique within the run even when compared without regard to case. For example, choose only one of `Report.md` and `report.md`.
 
 ## Test file
 
@@ -144,7 +144,7 @@ Filenames end in `.md`, start with a letter or digit, use only letters, digits, 
 - **Replies.** `reply` is the agent's answer: an object for an agent with a `schema`, a string for one without. `"fail": "reason"` makes that agent fail, and `"empty": true` makes it answer with nothing; use them in a second case to see what the workflow does when a step goes wrong.
 - **Defaults.** A case's `default` entry answers every agent no entry matches. Without one, an unmatched agent fails the case and the output names its label.
 - **`args`** must satisfy `meta.input`.
-- **`expect`** states what the case must produce. `"files"` maps a result file to strings it must contain: `{ "files": { "report.md": ["## Summary", "did not reach the bar"] } }`. `"fails"` says the run must fail, with this text in its failure: `{ "fails": "minOk" }`. A case uses one or the other. Without `expect` a case passes whenever the run does.
+- **`expect`** states what the case must produce. `"files"` maps a result file to strings it must contain: `{ "files": { "report.md": ["## Summary", "did not reach the bar"] } }`. `"fails"` says the run must fail, with this text in its failure: `{ "fails": "minOk" }`. A case uses one or the other. Without `expect` a case passes whenever the run does. The panel and the CLI check the same expectations. The panel records the verdict when the test ends, so an expected failure can be a passing test.
 - **Recorded replies are checked like live ones.** A reply that breaks its agent's `schema` makes that agent fail in the test, as it would in a live run.
 
 A passing test proves the script's wiring: every call is made, every reply fits its schema, and the result files are produced. It does not judge the prompts. Say so in your report rather than claiming the workflow's answers are good.
